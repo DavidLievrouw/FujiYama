@@ -75,6 +75,9 @@ Fixed facts to reuse:
 - [x] Docker: `Dockerfile` (nginx, port 80), `docker-compose.yml`, `SITE_URL` env var (default `https://fuji-yama.dalion.eu`);
   see `mockup/README.md`.
 - [x] Trainer names confirmed by the owner.
+- [x] Japanese accents: hero kanji 空手道 and a 富士 hanko seal, a large kanji per inner page (稽古, 暦, 道場, 連絡),
+  the five Dojo Kun (Over ons), 押忍 Osu! in the footer, kyu-belt colour stripe above the footer. System fonts only.
+- [x] Dutch tooltips on all Japanese accents (hover, keyboard focus and tap; Escape closes). Markup: `.tip` + `.tip-text`.
 - [ ] Owner review of all pages; then optional further polish.
 - Notes: system font stack for now (self-hosted web fonts can be added); the restart dates (12/16 September) from the
   live site are outdated and left out.

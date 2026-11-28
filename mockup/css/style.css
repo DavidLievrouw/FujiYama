@@ -554,6 +554,236 @@ section {
   font-size: 0.85rem;
 }
 
+/* Japanese accents */
+:root {
+  --jp: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", "MS Mincho", serif;
+}
+.hero > .container,
+.page-hero > .container {
+  position: relative;
+  z-index: 1;
+}
+.hero-jp {
+  position: absolute;
+  z-index: 2;
+  top: 1.5rem;
+  right: 1.25rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  user-select: none;
+}
+.vertical-kanji {
+  writing-mode: vertical-rl;
+  font-family: var(--jp);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 5vw, 2.6rem);
+  letter-spacing: 0.35em;
+  color: #ffffffcc;
+  text-shadow: 0 1px 10px #000;
+}
+/* Hanko: a red name seal, the kind stamped on calligraphy and certificates. */
+.hanko {
+  display: grid;
+  place-items: center;
+  writing-mode: vertical-rl;
+  width: clamp(2.6rem, 7vw, 3.6rem);
+  aspect-ratio: 1;
+  font-family: var(--jp);
+  font-weight: 900;
+  font-size: clamp(1.1rem, 3vw, 1.5rem);
+  line-height: 1;
+  color: #0e0f11;
+  background: var(--red);
+  border-radius: 0.2rem;
+  transform: rotate(-4deg);
+  box-shadow: inset 0 0 0 2px #ffffff33;
+}
+@media (min-width: 900px) {
+  .hero-jp {
+    top: 2.5rem;
+    right: max(4rem, calc((100vw - 1100px) / 2));
+  }
+}
+.page-hero {
+  position: relative;
+  overflow: hidden;
+}
+.kanji-mark {
+  position: absolute;
+  right: 0.5rem;
+  bottom: -0.15em;
+  font-family: var(--jp);
+  font-weight: 900;
+  font-size: clamp(6rem, 24vw, 13rem);
+  line-height: 1;
+  letter-spacing: 0.05em;
+  color: #ffffff0d;
+  user-select: none;
+}
+.dojo-kun {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  counter-reset: kun;
+}
+.dojo-kun li {
+  counter-increment: kun;
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  padding: 1.1rem 1.25rem 1.1rem 3.6rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--red);
+  border-radius: 0.6rem;
+}
+.dojo-kun li::before {
+  content: counter(kun);
+  position: absolute;
+  left: 1.1rem;
+  top: 1.05rem;
+  font-family: var(--jp);
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: var(--red-text);
+}
+.dojo-kun .jp {
+  font-family: var(--jp);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.dojo-kun .romaji {
+  font-style: italic;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.dojo-kun .nl {
+  margin-top: 0.3rem;
+}
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.osu {
+  color: var(--muted);
+}
+.osu [lang="ja"] {
+  font-family: var(--jp);
+  color: var(--red-text);
+  margin-right: 0.35em;
+}
+/* Kyu belt colours as a thin stripe on top of the footer. */
+.site-footer {
+  position: relative;
+  border-top: 0;
+  background: #08090a;
+}
+.belt-stripe {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6px;
+  cursor: help;
+  background: linear-gradient(
+    to right,
+    #f2f2f0 0 14.28%,
+    #f5c518 0 28.56%,
+    #f08a1c 0 42.84%,
+    #2e9b4e 0 57.12%,
+    #2f6fd0 0 71.4%,
+    #7a4a2a 0 85.68%,
+    #000 0
+  );
+}
+.belt-stripe .tip-text {
+  top: 14px;
+  left: 1.25rem;
+  right: auto;
+}
+
+/* Tooltips: shown on hover and on keyboard/touch focus; closed with Escape (see main.js). */
+.tip {
+  position: relative;
+  cursor: help;
+  pointer-events: auto;
+}
+.tip:focus-visible {
+  outline: 2px dashed var(--red-text);
+  outline-offset: 4px;
+}
+.tip-text {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 60;
+  width: max-content;
+  max-width: min(19rem, calc(100vw - 2.5rem));
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--red);
+  border-radius: 0.5rem;
+  background: var(--surface-2);
+  box-shadow: 0 8px 24px #000a;
+  color: var(--text);
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-align: left;
+  text-shadow: none;
+  white-space: normal;
+  writing-mode: horizontal-tb;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.15s,
+    transform 0.15s,
+    visibility 0.15s;
+}
+.tip:hover > .tip-text,
+.tip:focus > .tip-text,
+.tip:focus-within > .tip-text {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.tip.is-dismissed > .tip-text {
+  opacity: 0;
+  visibility: hidden;
+}
+.hero-jp .tip {
+  position: static;
+}
+.kanji-mark.tip {
+  position: absolute;
+  z-index: 2;
+}
+.belt-stripe.tip {
+  position: absolute;
+}
+.kanji-mark .tip-text {
+  top: 15%;
+  right: 5%;
+}
+.osu .tip-text {
+  top: auto;
+  bottom: calc(100% + 0.6rem);
+  transform: translateY(4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip-text {
+    transition: none;
+  }
+}
+
 /* Sticky mobile CTA */
 .sticky-cta {
   position: fixed;
