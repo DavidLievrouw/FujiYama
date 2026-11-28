@@ -1,0 +1,30 @@
+services:
+  fuji-yama:
+    build: .
+    image: fuji-yama-web:latest
+    container_name: fuji-yama-web
+    restart: unless-stopped
+    environment:
+      SITE_URL: ${SITE_URL:-https://fuji-yama.dalion.eu}
+    # No published port: nginx-proxy-manager reaches the container on port 80 over the shared network.
+    expose:
+      - "80"
+    networks:
+      - proxy
+    mem_limit: 64m
+    pids_limit: 64
+    # Hardening: read-only root fs, no privileges, no capabilities; nginx runs as the unprivileged "nginx" user (uid 101).
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+      - /usr/share/nginx/html:uid=101,gid=101,mode=0755
+
+networks:
+  proxy:
+    # Existing Docker network shared with nginx-proxy-manager; set PROXY_NETWORK to its real name.
+    name: ${PROXY_NETWORK:-proxy}
+    external: true
