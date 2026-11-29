@@ -6,14 +6,12 @@ services:
     restart: unless-stopped
     environment:
       SITE_URL: ${SITE_URL:-https://fuji-yama.dalion.eu}
-    # No published port: nginx-proxy-manager reaches the container on port 80 over the shared network.
     expose:
       - "80"
     networks:
       - proxy
     mem_limit: 64m
     pids_limit: 64
-    # Hardening: read-only root fs, no privileges, no capabilities; nginx runs as the unprivileged "nginx" user (uid 101).
     read_only: true
     security_opt:
       - no-new-privileges:true

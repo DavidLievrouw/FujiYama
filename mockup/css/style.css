@@ -382,9 +382,10 @@ section {
   flex-direction: column;
 }
 .card img {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 4 / 5;
   width: 100%;
   object-fit: cover;
+  object-position: center 15%;
 }
 .card-body {
   padding: 1.4rem;
