@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block robots %}<meta name="robots" content="noindex" />{% endblock %}
+{% block social_meta %}{% endblock %}
+{% block title %}{% block error_title %}Er ging iets mis{% endblock %} | {{ club.CLUB_NAME }}{% endblock %}
+
+{% block content %}
+<div class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{% block error_code %}Fout{% endblock %}</span>
+    <h1>{% block error_heading %}Er ging iets mis{% endblock %}</h1>
+    <p>{% block error_text %}Probeer het later opnieuw.{% endblock %}</p>
+    <p><a class="btn" href="/">Terug naar Home</a></p>
+  </div>
+</div>
+{% endblock %}

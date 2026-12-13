@@ -1,0 +1,91 @@
+{% load static %}<!doctype html>
+<html lang="nl-BE">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}{% if page.seo_title %}{{ page.seo_title }}{% elif page.title %}{{ page.title }}{% endif %}{% if page.title %} | {% endif %}{{ club.CLUB_NAME }}{% endblock %}</title>
+    {% block meta_description %}<meta name="description" content="{% firstof page.search_description 'Karateclub in Wachtebeke. Shotokan karate, discipline en zelfverdediging voor iedereen vanaf 6 jaar. Drie gratis proeflessen.' %}" />{% endblock %}
+    <meta name="theme-color" content="#0e0f11" />
+    <link rel="icon" href="{% static 'favicon.ico' %}" sizes="32x32" />
+    <link rel="icon" href="{% static 'assets/favicon-32.png' %}" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="{% static 'assets/apple-touch-icon.png' %}" />
+    <link rel="manifest" href="{% static 'site.webmanifest' %}" />
+    {% block social_meta %}
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="nl_BE" />
+    <meta property="og:site_name" content="{{ club.CLUB_NAME }}" />
+    <meta property="og:title" content="{% firstof page.seo_title page.title club.CLUB_NAME %}" />
+    <meta property="og:description" content="{% firstof page.search_description 'Shotokan karate voor jong en oud in Wachtebeke. Drie gratis proeflessen.' %}" />
+    <meta property="og:image" content="{{ site_url }}{% static 'assets/og-image.jpg' %}" />
+    <meta property="og:url" content="{{ canonical_url }}" />
+    <link rel="canonical" href="{{ canonical_url }}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    {% endblock %}
+    {% block robots %}{% endblock %}
+    <link rel="preload" href="{% static 'assets/fonts/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin />
+    {% block head_extra %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Ga direct naar de inhoud</a>
+
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href="/">
+          <img src="{% static 'assets/logo.png' %}" alt="" width="44" height="44" />
+          <span>Fuji-Yama<small>Karate Wachtebeke</small></span>
+        </a>
+        <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+          <span></span><span></span><span></span>
+        </button>
+        <nav class="site-nav" id="site-nav" aria-label="Hoofdmenu">
+          <ul>
+            {% for item in menu %}<li><a href="{{ item.path }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+            {% endfor %}
+          </ul>
+          <a class="btn" href="{{ club.CONTACT_PATH }}">{{ club.TRIAL_BUTTON_LABEL }}</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      <div class="belt-stripe tip" tabindex="0"><span class="tip-text" role="tooltip">{{ club.BELT_TOOLTIP }}</span></div>
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <h2>{{ club.CLUB_NAME }}</h2>
+            <p>{{ club.CLUB_TAGLINE }}</p>
+          </div>
+          <div>
+            <h2>Contact</h2>
+            <ul>
+              <li><a href="mailto:{{ club.CONTACT_EMAIL }}">{{ club.CONTACT_EMAIL }}</a></li>
+              {% for phone in phones %}<li><a href="tel:{{ phone.tel }}">{{ phone.short }}: {{ phone.number }}</a></li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div>
+            <h2>Volg ons</h2>
+            <ul>
+              <li><a href="{{ club.FACEBOOK_URL }}" target="_blank" rel="noopener">Facebook</a></li>
+            </ul>
+          </div>
+        </div>
+        <p class="copy">
+          <span>© {{ club.COPYRIGHT_START_YEAR }} – {{ current_year }} {{ club.CLUB_NAME }}</span>
+          <span class="osu tip" tabindex="0"
+            ><span lang="ja">押忍</span> Osu!
+            <span class="tip-text" role="tooltip">{{ club.OSU_TOOLTIP }}</span></span
+          >
+        </p>
+      </div>
+    </footer>
+
+    <div class="sticky-cta"><a class="btn" href="{{ club.CONTACT_PATH }}">{{ club.TRIAL_STICKY_LABEL }}</a></div>
+    <script src="{% static 'js/main.js' %}"></script>
+  </body>
+</html>

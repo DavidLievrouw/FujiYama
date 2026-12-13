@@ -31,3 +31,16 @@ Import Schema Logs/
 **/appsettings-connectionstrings.json
 .idea
 docker-compose/mariadb/motorsports_db
+
+# Phase 2 (Django/Wagtail)
+.env
+.env.*
+!.env.local.example
+cms/.venv/
+cms/staticfiles/
+cms/media/
+cms/.test-media/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
