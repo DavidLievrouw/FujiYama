@@ -170,4 +170,7 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   429 with the visitor's input kept; an empty header value is dropped by nginx, so clients cannot forge it. Add
   `client_max_body_size` explicitly where a plan states a body cap (413 verified).
 - **M2 – shell habits:** do not leave `out.txt`/`err.txt` or `*.tmp` files in the repo; curl cannot take a 140 kB argument,
-  use `--data-binary @file`.
+  use `--data-binary @file`. After an IDE or agent crash, check for orphaned background `python` processes and stray
+  large files (a runaway helper script once wrote a 7 GB `out.txt`); stop them by PID and delete the files.
+- **M2 – plan documents:** PLAN-2.md holds the decisions and the milestone status/handover; AGENTS.md holds the
+  pitfalls. Record each milestone's lessons here at its end and add a pointer in the plan's status paragraph.

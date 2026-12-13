@@ -520,6 +520,8 @@ upload limits (R22), the R46 page guards, seed content with images, and the rete
 Verified in M2: `ruff` clean, `makemigrations --check` clean, `pytest` 136 passed and 1 skipped, local stack rebuilt and
 seeded, contact form to Mailpit, 429 after the burst of 5, forged `X-Limit-Req-Status`/`X-Real-IP` ignored, 413 above
 128 KiB, screenshots at 390 and 1440 px without overflow or console errors. Not verified: Lighthouse (M6), real SMTP.
+Implementation pitfalls found in M2 (Wagtail page validation and permissions, migrations, ruff, nginx dry-run limiting,
+shell habits) are recorded in `AGENTS.md` ("Lessons learned", entries marked M2).
 
 ### Handover to the next agent (state after M2)
 
