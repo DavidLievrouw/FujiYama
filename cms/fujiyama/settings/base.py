@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "club_calendar",
     "contact",
     "wagtail.contrib.redirects",
+    "wagtail.contrib.settings",
     "wagtail.sites",
     "wagtail.users",
     "wagtail.snippets",
@@ -194,6 +195,10 @@ WAGTAIL_USER_CREATION_FORM = "core.forms.UserCreationForm"
 WAGTAIL_USER_CUSTOM_FIELDS = []
 WAGTAILADMIN_USER_LOGIN_FORM = "core.forms.LoginForm"
 WAGTAILSEARCH_BACKENDS = {"default": {"BACKEND": "wagtail.search.backends.database"}}
+# Photos (R21): JPEG, PNG or WebP, at most 5 MiB and 4000 px on the longest side (the form checks the side).
+WAGTAILIMAGES_MAX_UPLOAD_SIZE = 5 * 1024 * 1024
+WAGTAILIMAGES_EXTENSIONS = ["jpg", "jpeg", "png", "webp"]
+WAGTAILIMAGES_IMAGE_FORM_BASE = "core.forms.ClubImageForm"
 
 # Two-factor authentication: required for administrators, optional for editors (who lack wagtailadmin.enable_2fa).
 WAGTAIL_2FA_REQUIRED = True
