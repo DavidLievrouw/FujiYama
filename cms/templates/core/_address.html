@@ -1,0 +1,2 @@
+{% if club.address_lines %}<address>{% for line in club.address_lines %}{{ line }}{% if not forloop.last %}<br />{% endif %}{% endfor %}</address>{% endif %}
+{% if club.map_url %}<a class="btn btn--ghost" href="{{ club.map_url }}" target="_blank" rel="noopener">Open in kaart</a>{% endif %}

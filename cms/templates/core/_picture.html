@@ -1,0 +1,4 @@
+{% if fallback %}<picture>
+  <source type="image/webp" srcset="{{ webp_srcset }}" sizes="{{ sizes }}" />
+  <img{% if css_class %} class="{{ css_class }}"{% endif %} src="{{ fallback.url }}" srcset="{{ srcset }}" sizes="{{ sizes }}" width="{{ fallback.width }}" height="{{ fallback.height }}" alt="{{ alt }}"{% if lazy %} loading="lazy"{% endif %} decoding="async" />
+</picture>{% endif %}

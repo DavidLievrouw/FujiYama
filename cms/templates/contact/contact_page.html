@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load wagtailcore_tags %}
+
+{% block content %}
+{% include "core/_page_hero.html" %}
+
+<section>
+  <div class="container two-col">
+    {% if sent %}
+    <div class="panel" id="formulier">
+      <h2>{{ page.thank_you_heading }}</h2>
+      <p class="form-success show" role="status">{{ page.thank_you_text }}</p>
+    </div>
+    {% else %}
+    <form class="form panel" id="formulier" method="post" action="{% pageurl page %}#formulier" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="form_token" value="{{ token }}" />
+      <h2>{{ page.form_heading }}</h2>
+      {% if form_error %}<p class="form-error" role="alert">{{ form_error }}</p>{% endif %}
+      {% with field=form.naam %}
+      <div class="field{% if field.errors %} invalid{% endif %}">
+        <label for="naam">Naam *</label>
+        <input id="naam" name="naam" type="text" autocomplete="name" required value="{{ field.value|default:'' }}"{% if field.errors %} aria-invalid="true" aria-describedby="naam-fout"{% endif %} />
+        {% if field.errors %}<span class="error" id="naam-fout">{{ field.errors.0 }}</span>{% endif %}
+      </div>
+      {% endwith %}
+      {% with field=form.email %}
+      <div class="field{% if field.errors %} invalid{% endif %}">
+        <label for="email">E-mailadres *</label>
+        <input id="email" name="email" type="email" autocomplete="email" required value="{{ field.value|default:'' }}"{% if field.errors %} aria-invalid="true" aria-describedby="email-fout"{% endif %} />
+        {% if field.errors %}<span class="error" id="email-fout">{{ field.errors.0 }}</span>{% endif %}
+      </div>
+      {% endwith %}
+      {% with field=form.bericht %}
+      <div class="field{% if field.errors %} invalid{% endif %}">
+        <label for="bericht">Bericht *</label>
+        <textarea id="bericht" name="bericht" required{% if field.errors %} aria-invalid="true" aria-describedby="bericht-fout"{% endif %}>{{ field.value|default:'' }}</textarea>
+        {% if field.errors %}<span class="error" id="bericht-fout">{{ field.errors.0 }}</span>{% endif %}
+      </div>
+      {% endwith %}
+      <div class="hp" aria-hidden="true">
+        <label for="hp">Laat dit veld leeg</label>
+        <input id="hp" name="hp" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+      <button class="btn" type="submit">Verstuur</button>
+      <div class="privacy">
+        {{ page.privacy_text|richtext }}
+        {% if page.privacy_link %}<p><a href="{% pageurl page.privacy_link %}">Lees onze privacyverklaring</a></p>{% endif %}
+      </div>
+    </form>
+    {% endif %}
+
+    <div class="stack">
+      <div class="panel">
+        <h2>{{ page.contact_heading }}</h2>
+        <ul class="contact-list">
+          {% if club.email %}<li><small>E-mail</small><a href="mailto:{{ club.email }}">{{ club.email }}</a></li>{% endif %}
+          {% for phone in phones %}<li><small>{{ phone.name }}</small><a href="tel:{{ phone.tel }}">{{ phone.number }}</a></li>
+          {% endfor %}
+          {% if club.facebook_url %}<li><small>Facebook</small><a href="{{ club.facebook_url }}" target="_blank" rel="noopener">{{ club.club_name }}</a></li>{% endif %}
+        </ul>
+      </div>
+      <div class="panel">
+        <h2>{{ page.location_heading }}</h2>
+        {% include "core/_address.html" %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

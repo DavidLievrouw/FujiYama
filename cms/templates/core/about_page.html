@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load wagtailcore_tags site %}
+
+{% block content %}
+{% include "core/_page_hero.html" %}
+
+<section>
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">{{ page.trainers_kicker }}</span>
+      <h2>{{ page.trainers_heading }}</h2>
+      {% if page.trainers_intro %}<p>{{ page.trainers_intro }}</p>{% endif %}
+    </div>
+    {% if trainers %}
+    <div class="team">
+      {% for trainer in trainers %}
+      <article class="person">
+        {% picture trainer.photo trainer.photo_alt "(min-width: 760px) 25vw, 40vw" ratio="4x5" widths="300,450,600" %}
+        <div>
+          <h3>{{ trainer.name }}</h3>
+          {% if trainer.role %}<span class="role">{{ trainer.role }}</span>{% endif %}
+          {% if trainer.bio %}<p>{{ trainer.bio }}</p>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="schedule">
+  <div class="container">
+    <div class="prose">
+      <span class="eyebrow">{{ page.history_kicker }}</span>
+      <h2>{{ page.history_heading }}</h2>
+      {{ page.history_body|richtext }}
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">{{ page.kun_kicker }}</span>
+      <h2>{{ page.kun_heading }}</h2>
+      {% if page.kun_intro %}<p>{{ page.kun_intro }}</p>{% endif %}
+    </div>
+    <ol class="dojo-kun">
+      {% for line in page.kun_lines.all %}
+      <li>
+        <span class="jp" lang="ja">{{ line.japanese }}</span>
+        <span class="romaji" lang="ja-Latn">{{ line.romaji }}</span>
+        <span class="nl">{{ line.dutch }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+<section class="schedule">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">{{ page.club_kicker }}</span>
+      <h2>{{ page.club_heading }}</h2>
+    </div>
+    {% if page.club_body %}<div class="prose">{{ page.club_body|richtext }}</div>{% endif %}
+    {% if page.club_photo %}{% picture page.club_photo page.club_photo_alt "(min-width: 1200px) 1100px, 100vw" widths="600,900,1200" css_class="wide-photo" %}{% endif %}
+  </div>
+</section>
+{% endblock %}

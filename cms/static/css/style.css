@@ -1092,6 +1092,23 @@ section {
 .form-success.show {
   display: block;
 }
+.form-error {
+  background: #3a1417;
+  border: 1px solid #ff7a82;
+  border-radius: 12px;
+  padding: 1rem 1.2rem;
+  margin: 0;
+}
+.privacy {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.privacy p {
+  margin: 0 0 0.5rem;
+}
+picture {
+  display: block;
+}
 .contact-list {
   list-style: none;
   padding: 0;

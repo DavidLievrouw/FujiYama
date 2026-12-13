@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% include "core/_page_hero.html" %}
+
+<section class="schedule">
+  <div class="container two-col">
+    <div>
+      <span class="eyebrow">{{ page.trial_kicker }}</span>
+      <h2>{{ page.trial_heading }}</h2>
+      {% if page.trial_text %}<p>{{ page.trial_text }}</p>{% endif %}
+      <a class="btn" href="{{ trial_url }}">{{ page.trial_button_label }}</a>
+    </div>
+    <div class="panel">
+      <span class="eyebrow">{{ page.location_kicker }}</span>
+      {% include "core/_address.html" %}
+    </div>
+  </div>
+</section>
+
+{% if faq_items %}
+<section>
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">{{ page.faq_kicker }}</span>
+      <h2>{{ page.faq_heading }}</h2>
+    </div>
+    <div class="faq">
+      {% for item in faq_items %}
+      <details>
+        <summary>{{ item.question }}</summary>
+        <p>{{ item.answer }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

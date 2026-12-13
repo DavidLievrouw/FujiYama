@@ -1,0 +1,12 @@
+{% extends "wagtailadmin/generic/inspect.html" %}
+
+{% block fields_output %}
+  {{ block.super }}
+  {% if can_retry %}
+    <form method="post" action="{{ retry_url }}">
+      {% csrf_token %}
+      <p>De e-mailmelding voor dit bericht is mislukt. Controleer eerst de mailinstellingen.</p>
+      <button type="submit" class="button">Probeer opnieuw</button>
+    </form>
+  {% endif %}
+{% endblock %}

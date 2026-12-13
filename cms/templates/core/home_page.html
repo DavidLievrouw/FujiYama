@@ -1,21 +1,78 @@
 {% extends "base.html" %}
-{% load static %}
+{% load wagtailcore_tags site %}
+
+{% block head_extra %}<script type="application/ld+json">{% club_json_ld %}</script>{% endblock %}
 
 {% block content %}
 <section class="hero">
   <div class="hero-jp">
     <span class="tip" tabindex="0">
-      <span class="vertical-kanji" lang="ja">空手道</span>
-      <span class="tip-text" role="tooltip"
-        >空手道 (karate-dō) betekent “de weg van de lege hand”: 空 leeg, 手 hand, 道 weg. Karate wordt zonder wapens
-        beoefend en is ook een levensweg.</span
-      >
+      <span class="vertical-kanji" lang="ja">{{ page.hero_kanji }}</span>
+      <span class="tip-text" role="tooltip">{{ page.hero_kanji_tooltip }}</span>
+    </span>
+    <span class="tip" tabindex="0">
+      <span class="hanko" lang="ja">{{ page.hero_hanko }}</span>
+      <span class="tip-text" role="tooltip">{{ page.hero_hanko_tooltip }}</span>
     </span>
   </div>
   <div class="container">
-    <span class="eyebrow">Shotokan karate · Wachtebeke</span>
-    <h1>Kracht, discipline <em>en</em> respect.</h1>
-    <p class="lead">Ontdek de kunst van zelfverdediging. Iedereen is welkom vanaf 6 jaar.</p>
+    <span class="eyebrow">{{ page.hero_kicker }}</span>
+    <h1>{{ page.hero_title_before }}{% if page.hero_title_emphasis %} <em>{{ page.hero_title_emphasis }}</em>{% endif %}{% if page.hero_title_after %} {{ page.hero_title_after }}{% endif %}</h1>
+    {% if page.hero_intro %}<p class="lead">{{ page.hero_intro }}</p>{% endif %}
+    <div class="hero-actions">
+      {% if page.primary_button_page %}<a class="btn" href="{% pageurl page.primary_button_page %}">{{ page.primary_button_label }}</a>{% endif %}
+      {% if page.secondary_button_page %}<a class="btn btn--ghost" href="{% pageurl page.secondary_button_page %}">{{ page.secondary_button_label }}</a>{% endif %}
+    </div>
+    <ul class="hero-facts">
+      <li>{{ page.fact_1 }}</li>
+      <li>{{ page.fact_2 }}</li>
+      <li>{{ page.fact_3 }}</li>
+    </ul>
+  </div>
+</section>
+
+<section id="wie">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">{{ page.audience_kicker }}</span>
+      <h2>{{ page.audience_heading }}</h2>
+      {% if page.audience_intro %}<p>{{ page.audience_intro }}</p>{% endif %}
+    </div>
+    {% with cards=page.cards.all %}{% if cards %}
+    <div class="cards">
+      {% for card in cards %}
+      <article class="card">
+        {% picture card.image card.image_alt "(min-width: 760px) 33vw, 100vw" ratio="4x5" widths="400,600,800" %}
+        <div class="card-body">
+          {% if card.tag_text %}<span class="tag">{{ card.tag_text }}</span>{% endif %}
+          <h3>{{ card.title }}</h3>
+          <p>{{ card.body }}</p>
+          {% if card.link_page %}<a class="more" href="{% pageurl card.link_page %}">{{ card.link_label }}</a>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% endif %}{% endwith %}
+  </div>
+</section>
+
+<section class="trial">
+  <div class="container">
+    <div class="big">{{ page.trial_number }}</div>
+    <h2>{{ page.trial_heading }}</h2>
+    {% if page.trial_text %}<p>{{ page.trial_text }}</p>{% endif %}
+    <a class="btn" href="{{ trial_url }}">{{ page.trial_button_label }}</a>
+  </div>
+</section>
+
+<section id="locatie">
+  <div class="container location-grid">
+    <div>
+      <span class="eyebrow">{{ page.location_kicker }}</span>
+      <h2>{{ page.location_heading }}</h2>
+      {% include "core/_address.html" %}
+    </div>
+    {% if page.location_photo %}{% picture page.location_photo page.location_photo_alt "(min-width: 760px) 50vw, 100vw" ratio="4x3" widths="600,900,1200" css_class="location-photo" %}{% endif %}
   </div>
 </section>
 {% endblock %}

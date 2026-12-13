@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{% block title %}{% if page.seo_title %}{{ page.seo_title }}{% elif page.title %}{{ page.title }}{% endif %}{% if page.title %} | {% endif %}{{ club.CLUB_NAME }}{% endblock %}</title>
+    <title>{% block title %}{% if page.seo_title %}{{ page.seo_title }}{% elif page.title %}{{ page.title }}{% endif %}{% if page.title %} | {% endif %}{{ club.club_name }}{% endblock %}</title>
     {% block meta_description %}<meta name="description" content="{% firstof page.search_description 'Karateclub in Wachtebeke. Shotokan karate, discipline en zelfverdediging voor iedereen vanaf 6 jaar. Drie gratis proeflessen.' %}" />{% endblock %}
     <meta name="theme-color" content="#0e0f11" />
     <link rel="icon" href="{% static 'favicon.ico' %}" sizes="32x32" />
@@ -13,10 +13,11 @@
     {% block social_meta %}
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="nl_BE" />
-    <meta property="og:site_name" content="{{ club.CLUB_NAME }}" />
-    <meta property="og:title" content="{% firstof page.seo_title page.title club.CLUB_NAME %}" />
+    <meta property="og:site_name" content="{{ club.club_name }}" />
+    <meta property="og:title" content="{% firstof page.seo_title page.title club.club_name %}" />
     <meta property="og:description" content="{% firstof page.search_description 'Shotokan karate voor jong en oud in Wachtebeke. Drie gratis proeflessen.' %}" />
-    <meta property="og:image" content="{{ site_url }}{% static 'assets/og-image.jpg' %}" />
+    <meta property="og:image" content="{% if share_image_url %}{{ share_image_url }}{% else %}{{ site_url }}{% static 'assets/og-image.jpg' %}{% endif %}" />
+    {% if share_image_url and club.share_image_alt %}<meta property="og:image:alt" content="{{ club.share_image_alt }}" />{% endif %}
     <meta property="og:url" content="{{ canonical_url }}" />
     <link rel="canonical" href="{{ canonical_url }}" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -43,7 +44,7 @@
             {% for item in menu %}<li><a href="{{ item.path }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
             {% endfor %}
           </ul>
-          <a class="btn" href="{{ club.CONTACT_PATH }}">{{ club.TRIAL_BUTTON_LABEL }}</a>
+          <a class="btn" href="{{ trial_url }}">{{ club.trial_button_label }}</a>
         </nav>
       </div>
     </header>
@@ -53,39 +54,39 @@
     </main>
 
     <footer class="site-footer">
-      <div class="belt-stripe tip" tabindex="0"><span class="tip-text" role="tooltip">{{ club.BELT_TOOLTIP }}</span></div>
+      <div class="belt-stripe tip" tabindex="0"><span class="tip-text" role="tooltip">{{ club.belt_tooltip }}</span></div>
       <div class="container">
         <div class="footer-grid">
           <div>
-            <h2>{{ club.CLUB_NAME }}</h2>
-            <p>{{ club.CLUB_TAGLINE }}</p>
+            <h2>{{ club.club_name }}</h2>
+            <p>{{ club.footer_text }}</p>
           </div>
           <div>
             <h2>Contact</h2>
             <ul>
-              <li><a href="mailto:{{ club.CONTACT_EMAIL }}">{{ club.CONTACT_EMAIL }}</a></li>
-              {% for phone in phones %}<li><a href="tel:{{ phone.tel }}">{{ phone.short }}: {{ phone.number }}</a></li>
+              {% if club.email %}<li><a href="mailto:{{ club.email }}">{{ club.email }}</a></li>{% endif %}
+              {% for phone in phones %}<li><a href="tel:{{ phone.tel }}">{{ phone.short_label }}: {{ phone.number }}</a></li>
               {% endfor %}
             </ul>
           </div>
-          <div>
+          {% if club.facebook_url %}<div>
             <h2>Volg ons</h2>
             <ul>
-              <li><a href="{{ club.FACEBOOK_URL }}" target="_blank" rel="noopener">Facebook</a></li>
+              <li><a href="{{ club.facebook_url }}" target="_blank" rel="noopener">Facebook</a></li>
             </ul>
-          </div>
+          </div>{% endif %}
         </div>
         <p class="copy">
-          <span>© {{ club.COPYRIGHT_START_YEAR }} – {{ current_year }} {{ club.CLUB_NAME }}</span>
+          <span>© {{ club.copyright_start_year }} – {{ current_year }} {{ club.club_name }}</span>
           <span class="osu tip" tabindex="0"
             ><span lang="ja">押忍</span> Osu!
-            <span class="tip-text" role="tooltip">{{ club.OSU_TOOLTIP }}</span></span
+            <span class="tip-text" role="tooltip">{{ club.osu_tooltip }}</span></span
           >
         </p>
       </div>
     </footer>
 
-    <div class="sticky-cta"><a class="btn" href="{{ club.CONTACT_PATH }}">{{ club.TRIAL_STICKY_LABEL }}</a></div>
+    <div class="sticky-cta"><a class="btn" href="{{ trial_url }}">{{ club.trial_sticky_label }}</a></div>
     <script src="{% static 'js/main.js' %}"></script>
   </body>
 </html>
