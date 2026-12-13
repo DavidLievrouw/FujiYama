@@ -1,0 +1,88 @@
+"""Initial photos, cards, trainers and FAQ from the mock-up. Only `seed_content` (after a reset) calls this."""
+
+from pathlib import Path
+
+from django.conf import settings
+from django.core.files.images import ImageFile
+from wagtail.images.models import Image
+from wagtail.models import Collection
+
+from . import content
+from .models import AboutPage, ClubInformation, HomeCard, HomePage, Trainer
+
+ASSETS_DIR = Path(settings.BASE_DIR) / "seed" / "assets"
+PHOTO_TITLES = {
+    "hero.jpg": "De berg Fuji boven de wolken",
+    "og-image.jpg": "Afbeelding om de site te delen",
+    "zwarte-gordel.jpg": "De trainers van de club",
+}
+
+
+def missing_assets() -> list[str]:
+    needed = {card["asset"] for card in content.HOME_CARDS} | {trainer["asset"] for trainer in content.TRAINERS}
+    needed |= set(PHOTO_TITLES)
+    return sorted(name for name in needed if not (ASSETS_DIR / name).is_file())
+
+
+def import_image(filename: str, title: str) -> Image:
+    with (ASSETS_DIR / filename).open("rb") as handle:
+        return Image.objects.create(
+            title=title,
+            collection=Collection.get_first_root_node(),
+            file=ImageFile(handle, name=filename),
+        )
+
+
+def seed_sample_content() -> None:
+    """Fill the fresh site with the mock-up's photos and variable lists (R49: ordinary content, no sample flag)."""
+    from contact.models import ContactPage
+    from training.models import FaqItem, TrainingGroup, TrainingPage
+
+    images: dict[str, Image] = {}
+
+    def photo(filename: str, title: str) -> Image:
+        if filename not in images:
+            images[filename] = import_image(filename, title)
+        return images[filename]
+
+    home = HomePage.objects.get()
+    home.location_photo = photo("hero.jpg", PHOTO_TITLES["hero.jpg"])
+    home.location_photo_alt = content.HOME["location_photo_alt"]
+    pages = {"training": TrainingPage.objects.get(), "contact": ContactPage.objects.get()}
+    groups = {group.name: group for group in TrainingGroup.objects.all()}
+    home.cards = [
+        HomeCard(
+            sort_order=order,
+            image=photo(card["asset"], card["image_alt"]),
+            image_alt=card["image_alt"],
+            group=groups.get(card.get("group", "")),
+            tag=card.get("tag", ""),
+            title=card["title"],
+            body=card["body"],
+            link_label=card["link_label"],
+            link_page=pages[card["link"]],
+        )
+        for order, card in enumerate(content.HOME_CARDS)
+    ]
+    home.save_revision().publish()
+
+    about = AboutPage.objects.get()
+    about.club_photo = photo("zwarte-gordel.jpg", PHOTO_TITLES["zwarte-gordel.jpg"])
+    about.club_photo_alt = "De trainers van de club samen in de sporthal"
+    about.save_revision().publish()
+
+    for order, trainer in enumerate(content.TRAINERS):
+        Trainer.objects.create(
+            sort_order=order,
+            name=trainer["name"],
+            role=trainer["role"],
+            photo=photo(trainer["asset"], trainer["name"]),
+            photo_alt=trainer["photo_alt"],
+            bio=trainer["bio"],
+        )
+    for order, (question, answer) in enumerate(content.FAQ):
+        FaqItem.objects.create(sort_order=order, question=question, answer=answer)
+
+    info = ClubInformation.objects.get()
+    info.share_image = photo("og-image.jpg", PHOTO_TITLES["og-image.jpg"])
+    info.save()

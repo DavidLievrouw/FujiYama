@@ -1,0 +1,223 @@
+"""Initial page texts, taken from the approved mock-up. Used when a page is created; afterwards editors own the text."""
+
+OVER_ONS_HISTORY = (
+    "<p>Karate vindt zijn oorsprong op het eiland Okinawa, in Japan. De wortels gaan terug tot de 14e eeuw, toen "
+    "handel en culturele uitwisseling met China leidden tot de introductie van Chinese vechtkunsten. Die werden "
+    "gecombineerd met de inheemse vechtstijlen van Okinawa.</p>"
+    "<p>Aan het begin van de 20e eeuw kwam karate op het Japanse vasteland, mede dankzij pioniers zoals Gichin "
+    "Funakoshi. Hij benadrukte de filosofische en educatieve kant: discipline, respect en zelfbeheersing.</p>"
+    "<p>Na de Tweede Wereldoorlog verspreidde karate zich over de hele wereld. Vandaag wordt het door miljoenen "
+    "mensen van alle leeftijden beoefend.</p>"
+)
+
+HOME = {
+    "title": "Home",
+    "hero_kanji": "空手道",
+    "hero_kanji_tooltip": (
+        "空手道 (karate-dō) betekent “de weg van de lege hand”: 空 leeg, 手 hand, 道 weg. Karate wordt zonder "
+        "wapens beoefend en is ook een levensweg."
+    ),
+    "hero_hanko": "富士",
+    "hero_hanko_tooltip": (
+        "富士 (Fuji) verwijst naar de berg Fuji, de naamgever van onze club. Het rode vierkant is een hanko: een "
+        "traditioneel Japans naamzegel."
+    ),
+    "hero_kicker": "Shotokan karate · Wachtebeke",
+    "hero_title_before": "Kracht, discipline",
+    "hero_title_emphasis": "en",
+    "hero_title_after": "respect.",
+    "hero_intro": "Ontdek de kunst van zelfverdediging. Iedereen is welkom vanaf 6 jaar.",
+    "primary_button_label": "Schrijf je in voor een proefles",
+    "secondary_button_label": "Bekijk de trainingen",
+    "fact_1": "Vanaf 6 jaar",
+    "fact_2": "3 gratis proeflessen",
+    "fact_3": "Instappen kan altijd",
+    "audience_kicker": "Voor wie?",
+    "audience_heading": "Sportief of niet sportief, jong of oud.",
+    "audience_intro": (
+        "Bij Fuji-Yama leer je niet alleen de kunst van Shotokan karate, maar ook discipline, zelfverdediging en "
+        "uithouding. Onze club is de perfecte plek om te komen proeven."
+    ),
+    "trial_number": "3",
+    "trial_heading": "gratis proeflessen",
+    "trial_text": (
+        "Instappen kan op ieder moment. Benieuwd of karate iets voor jou (of je kind) is? Kom gerust eens langs."
+    ),
+    "trial_button_label": "Ik wil proberen",
+    "location_kicker": "Locatie",
+    "location_heading": "Hier vind je ons.",
+    "location_photo_alt": "De berg Fuji boven de wolken",
+}
+
+TRAINING = {
+    "title": "Training",
+    "slug": "training",
+    "hero_kanji": "稽古",
+    "hero_kanji_tooltip": "稽古 (keiko) betekent “training”. Letterlijk: het oude (de overlevering) bestuderen.",
+    "hero_kicker": "Training",
+    "hero_title": "Trainingsuren",
+    "hero_intro": "Instappen kan op ieder moment. Iedereen heeft recht op drie gratis proeflessen.",
+    "trial_kicker": "Nieuw lid?",
+    "trial_heading": "Zin om te komen proberen?",
+    "trial_text": (
+        "Instappen kan op ieder moment. Iedereen heeft recht op drie gratis proeflessen. Meer info kan je "
+        "verkrijgen via het contactformulier."
+    ),
+    "trial_button_label": "Vraag een proefles aan",
+    "location_kicker": "Locatie",
+    "faq_kicker": "FAQ",
+    "faq_heading": "Veelgestelde vragen",
+}
+
+CALENDAR = {
+    "title": "Kalender",
+    "slug": "kalender",
+    "hero_kanji": "暦",
+    "hero_kanji_tooltip": "暦 (koyomi) betekent “kalender”.",
+    "hero_kicker": "Kalender",
+    "hero_title": "Wat komt eraan?",
+    "hero_intro": "Gordelexamens, open trainingen en vakantieperiodes op een rij.",
+}
+
+ABOUT = {
+    "title": "Over ons",
+    "slug": "over-ons",
+    "hero_kanji": "道場",
+    "hero_kanji_tooltip": (
+        "道場 (dōjō) betekent “plaats waar de weg wordt beoefend”: de trainingsruimte. Bij het binnenkomen buig je."
+    ),
+    "hero_kicker": "Over ons",
+    "hero_title": "Onze club",
+    "hero_intro": "Een vaste groep karateka's in Wachtebeke, met passie voor Shotokan karate sinds 1987.",
+    "trainers_kicker": "Trainers en bestuur",
+    "trainers_heading": "De mensen achter de club",
+    "history_kicker": "Geschiedenis van karate",
+    "history_heading": "Een eeuwenoude krijgskunst",
+    "history_body": OVER_ONS_HISTORY,
+    "kun_kicker": "Dojo kun",
+    "kun_heading": "De vijf regels van het dojo",
+    "kun_intro": (
+        "Aan het einde van elke training klinken ze in veel dojo's: de vijf leefregels die Gichin Funakoshi's "
+        "karate verbinden met karakter."
+    ),
+    "club_kicker": "De club",
+    "club_heading": "Onze geschiedenis",
+    "club_body": (
+        "<p>Tekst over hoe de club is gestart volgt: op de huidige website staat hiervoor nog een tijdelijke tekst.</p>"
+    ),
+}
+
+CONTACT = {
+    "title": "Contact",
+    "slug": "contact",
+    "hero_kanji": "連絡",
+    "hero_kanji_tooltip": "連絡 (renraku) betekent “contact”, of “in verbinding blijven”.",
+    "hero_kicker": "Contact",
+    "hero_title": "Neem contact met ons op",
+    "hero_intro": "Voor meer informatie of om je in te schrijven voor een gratis proefles.",
+    "form_heading": "Stuur ons een bericht",
+    "thank_you_heading": "Bedankt voor je bericht!",
+    "thank_you_text": "We hebben je bericht ontvangen en antwoorden je zo snel mogelijk.",
+    "privacy_text": (
+        "<p>We gebruiken je naam, e-mailadres en bericht alleen om je te antwoorden. Ze worden 12 maanden "
+        "bewaard en daarna gewist. We delen ze met niemand.</p>"
+    ),
+    "contact_heading": "Contactgegevens",
+    "location_heading": "Locatie",
+}
+
+DOJO_KUN = [
+    ("人格完成に努むること", "Jinkaku kansei ni tsutomuru koto", "Streef naar de perfectie van het karakter."),
+    ("誠の道を守ること", "Makoto no michi o mamoru koto", "Blijf trouw aan de weg van de oprechtheid."),
+    ("努力の精神を養うこと", "Doryoku no seishin o yashinau koto", "Kweek een geest van volharding."),
+    ("礼儀を重んずること", "Reigi o omonzuru koto", "Respecteer anderen en toon etiquette."),
+    ("血気の勇を戒むること", "Kekki no yū o imashimuru koto", "Beheers geweld en agressie."),
+]
+
+HOME_CARDS = [
+    {
+        "asset": "kinderen.jpg",
+        "image_alt": "Kinderen tijdens een karatetraining",
+        "group": "Junioren (6+)",
+        "title": "Spelenderwijs leren",
+        "body": "Coördinatie, concentratie en zelfvertrouwen, in een veilige en gezellige groep.",
+        "link_label": "Trainingsuren →",
+        "link": "training",
+    },
+    {
+        "asset": "ander-kind.jpg",
+        "image_alt": "Jonge karateka in training",
+        "group": "Senioren (12+)",
+        "title": "Techniek en conditie",
+        "body": "Van eerste kihon tot kumite: werk aan kracht, uithouding en een scherpe geest.",
+        "link_label": "Trainingsuren →",
+        "link": "training",
+    },
+    {
+        "asset": "james.jpg",
+        "image_alt": "Karateka in witte gi",
+        "tag": "Nieuw lid",
+        "title": "Kom gewoon eens proeven",
+        "body": "Man of vrouw, beginner of gevorderd: je krijgt drie gratis proeflessen.",
+        "link_label": "Neem contact op →",
+        "link": "contact",
+    },
+]
+
+TRAINERS = [
+    {
+        "name": "Bart Van Kerkhove",
+        "role": "Hoofdtrainer · 2de dan",
+        "asset": "bart-eric.jpg",
+        "photo_alt": "Bart Van Kerkhove in karatepak met zwarte band",
+        "bio": "Al jaar en dag onze vaste waarde. Hij startte in 1987 en gaf zijn passie door aan vele generaties.",
+    },
+    {
+        "name": "Eric Van Kerkhove",
+        "role": "Trainer · 2de dan",
+        "asset": "trainer2.jpg",
+        "photo_alt": "Eric Van Kerkhove in karatepak met zwarte band",
+        "bio": (
+            "Onze tweede rots in de branding, bekend om zijn gedisciplineerde aanpak en liefde voor conditietraining."
+        ),
+    },
+    {
+        "name": "Céline de Munck",
+        "role": "Bestuur · Junioren",
+        "asset": "celine.jpg",
+        "photo_alt": "Céline de Munck in karatepak",
+        "bio": "Traint de junioren op zaterdag, beheert de financiën, administratie en bestellingen en regelt de zaal.",
+    },
+    {
+        "name": "Lize Van Kerkhove",
+        "role": "Bestuur · Junioren",
+        "asset": "lize.jpg",
+        "photo_alt": "Lize Van Kerkhove in karatepak met zwarte gordel",
+        "bio": (
+            "Ons nieuwste bestuurslid. Behaalde onlangs haar zwarte gordel en brengt haar nieuwe expertise mee naar "
+            "de juniortrainingen."
+        ),
+    },
+]
+
+FAQ = [
+    (
+        "Wat moet ik meenemen naar een proefles?",
+        "Gewoon sportkledij en een flesje water. Een karatepak (gi) is voor de proeflessen niet nodig; we trainen op "
+        "blote voeten.",
+    ),
+    (
+        "Vanaf welke leeftijd kan mijn kind starten?",
+        "Vanaf 6 jaar. De juniorentraining op woensdag is voor kinderen vanaf het 5de leerjaar.",
+    ),
+    (
+        "Moet ik sportief zijn om te beginnen?",
+        "Nee. Sportief of niet sportief, man of vrouw, jong of oud: iedereen is welkom. Je bouwt conditie en "
+        "techniek stap voor stap op.",
+    ),
+    ("Kan ik op elk moment instappen?", "Ja, instappen kan op ieder moment van het jaar."),
+    (
+        "Hoeveel proeflessen zijn gratis?",
+        "Je krijgt drie gratis proeflessen om te ontdekken of karate iets voor jou (of je kind) is.",
+    ),
+]

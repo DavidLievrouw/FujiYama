@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 
-from core import bootstrap
+from core import bootstrap, seed
 from core.locks import LockNotAcquired, advisory_lock
 from core.preflight import check_database, database_name
 
@@ -69,6 +69,9 @@ class Command(BaseCommand):
             for problem in problems:
                 self.stderr.write(f"[{problem.code}] {problem.message}")
             raise CommandError("Database preflight failed.")
+        absent = seed.missing_assets()
+        if absent:
+            raise CommandError(f"Refused: seed assets are missing ({len(absent)}); nothing was changed.")
 
         try:
             with advisory_lock(STARTUP_LOCK, 60):
@@ -82,12 +85,13 @@ class Command(BaseCommand):
                 call_command("flush", interactive=False, verbosity=0)
                 removed = clear_media(Path(settings.MEDIA_ROOT))
                 bootstrap.ensure_base_content()
+                seed.seed_sample_content()
                 bootstrap.ensure_initial_admin()
                 call_command("rebuild_references_index", verbosity=0)
         except LockNotAcquired as exc:
             raise CommandError(str(exc)) from exc
         self.stdout.write(
-            f"Reset complete: {removed} media entries removed; minimal site and initial administrator recreated."
+            f"Reset complete: {removed} media entries removed; site content and initial administrator recreated."
         )
         if options["sample_events"]:
             self.stdout.write("--sample-events has no effect yet (calendar arrives in a later milestone).")
