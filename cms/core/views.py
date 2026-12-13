@@ -40,6 +40,12 @@ def page_not_found(request, exception=None):
 
 
 def csrf_failure(request, reason=""):
+    if request.method == "POST":
+        from contact.views import csrf_failure_response
+
+        response = csrf_failure_response(request)
+        if response is not None:
+            return response
     return _error(request, "errors/403.html", 403)
 
 

@@ -45,6 +45,19 @@ def clear_expired_login_attempts() -> None:
     AccessAttempt.objects.filter(attempt_time__lt=cutoff).delete()
 
 
+def purge_messages() -> None:
+    """Delete contact messages past the retention period (R28); only counts are logged."""
+    from contact.notifications import purge_expired
+
+    purge_expired()
+
+
+def send_due_notifications() -> None:
+    from contact.notifications import process_due
+
+    process_due()
+
+
 @dataclass(frozen=True)
 class Task:
     name: str
@@ -54,7 +67,9 @@ class Task:
 DAILY_TASKS = (
     Task("clear_sessions", clear_sessions),
     Task("clear_login_attempts", clear_expired_login_attempts),
+    Task("purge_messages", purge_messages),
 )
+POLL_TASKS = (Task("contact_notifications", send_due_notifications),)
 
 
 def latest_due_instant(now: datetime) -> datetime:
@@ -91,9 +106,9 @@ def run_task(task: Task, now: datetime) -> bool:
 
 
 def run_pass(now: datetime | None = None) -> dict[str, bool]:
-    """One poll: run every due daily task. Returns {task name: succeeded} for the tasks that ran."""
+    """One poll: run the per-poll tasks, then the due daily tasks. Returns {name: succeeded} for the tasks that ran."""
     now = now or timezone.now()
-    results = {}
+    results = {task.name: run_task(task, now) for task in POLL_TASKS}
     for task in DAILY_TASKS:
         if daily_is_due(task.name, now):
             results[task.name] = run_task(task, now)
