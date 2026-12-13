@@ -496,56 +496,67 @@ Reusing the temporary password as the new password does not clear the forced-cha
 healthchecks, headers, forged-header lockout, media/static caching, read-only containers, gunicorn unreachable from the
 database network. Implementation pitfalls found in M1 are recorded in `AGENTS.md` ("Lessons learned").
 
-### Handover to the next agent (state after M1)
+**Status (M2):** M2 implemented on branch `m2-site-settings-pages` (branched from `m1-skeleton`, not merged), awaiting
+the owner's OK. Built: Home, Training, Kalender, Over ons and Contact pages with fixed sections (Training and Kalender are
+hero shells until M3–M5), club information and phone numbers as site settings (R56), trainers and FAQ as ordered
+snippets, the contact form (R48) with the "Berichten" admin section, e-mail notifications and retries (R27/R28), image
+upload limits (R22), the R46 page guards, seed content with images, and the retention purge. Deviations and deferrals:
+- **Contact 429 (R48):** nginx limits `/contact/` in `limit_req_dry_run` mode and passes the verdict as the private
+  header `X-Limit-Req-Status` (empty outside this location, so it cannot be forged); Django answers with a 429 form page
+  that keeps the input. A plain nginx rejection would lose the visitor's message. Verified against the local stack.
+- The message purge (planned for M6) is already in the daily job, and notifications are sent by the `jobs` container
+  within about a minute (not inside the request).
+- Home hours ("Volgende training") and the Training schedule are left out until M3/M4; start-up also creates the five
+  pages, club information, phones and Dojo Kun lines (idempotent, never overwriting editor changes).
+- Alt text is required whenever an image is chosen; there is no separate "decorative" flag.
+- The restricted group editing (R50) belongs to M3 and is not built yet.
+Verified in M2: `ruff` clean, `makemigrations --check` clean, `pytest` 136 passed and 1 skipped, local stack rebuilt and
+seeded, contact form to Mailpit, 429 after the burst of 5, forged `X-Limit-Req-Status`/`X-Real-IP` ignored, 413 above
+128 KiB, screenshots at 390 and 1440 px without overflow or console errors. Not verified: Lighthouse (M6), real SMTP.
+
+### Handover to the next agent (state after M2)
 
 Read first: `AGENTS.md` (conventions and "Lessons learned"), this plan (§8 milestones, R58 workflow, §9b, §9c),
 `README.md` (commands). Work one milestone at a time and stop for the owner's OK at the end (R58).
 
 **Git state**
-- M1 is on `m1-skeleton` (pushed by the owner; commits `41c7e98`, `7983a4a`, `e224ee4`). Unless the owner says it was
-  merged, branch M2 from it: `git checkout -b m2-site-settings-pages`. Never merge, push to production or deploy.
-- The `phase-1-mockup` tag (R53) exists **locally only**; it was not pushed. Ask the owner to push it
-  (`git push origin phase-1-mockup`) because the README rollback depends on it.
+- M1 is on `m1-skeleton` (pushed), M2 on `m2-site-settings-pages` (branched from it, commits on top). Unless the owner
+  says they were merged, branch M3 from the M2 branch: `git checkout -b m3-training-schedule`. Never merge, push to
+  production or deploy.
+- The `phase-1-mockup` tag (R53) exists **locally only**; ask the owner to push it (`git push origin phase-1-mockup`).
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
 
 **Local environment (this machine; not in git)**
-- MariaDB container `mariadb` (12.3.3) has databases `fujiyama` and `fujiyama_test` and user `fujiyama@%`. The password
-  is in `.env.local` (git-ignored; never print or commit it). `.env.local.example` lists every variable.
-- The local stack may still be running: `docker compose --env-file .env.local -f docker-compose.local.yml ps`.
-  Rebuild after code changes with `... up -d --build`. The dev admin is `INITIAL_ADMIN_EMAIL` from `.env.local`
-  (a password change is forced at the first login). Mail goes to Mailpit at <http://localhost:8025>.
-- Tests: `cd cms; uv run pytest` (56 pass, 1 skipped on Windows). Also `uv run ruff check .` and
-  `uv run ruff format --check .`. Browser checks: `uv run playwright install chromium` is already done on this machine.
+- MariaDB container `mariadb` has databases `fujiyama` and `fujiyama_test` and user `fujiyama@%`. The password is in
+  `.env.local` (git-ignored; never print or commit it). `.env.local.example` lists every variable.
+- The local stack is running and was seeded with `seed_content --confirm-reset=fujiyama` (admin = `INITIAL_ADMIN_EMAIL`).
+  Rebuild after code changes with `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`.
+  Mail goes to Mailpit at <http://localhost:8025>.
+- Tests: `cd cms; uv run pytest` (136 pass, 1 skipped on Windows), `uv run ruff check .`, `uv run ruff format --check .`.
 
 **Code map (`cms/`)**
-- `fujiyama/settings/{base,production,local,build,test}.py`; `fujiyama/urls.py` (`/healthz`, `/beheer/`, Wagtail).
-- `core/`: custom e-mail `User` (`models.py`, `forms.py`), axes lockout (`axes.py`), forced password change
-  (`middleware.py`), start-up (`bootstrap.py`: Home page, Site, "Redacteur" group, the two training groups, initial
-  admin), `preflight.py`, `locks.py`, `jobs.py`, `views.py` (healthz, error handlers), `wagtail_hooks.py` (owner-guarded
-  2FA device views, hidden menus), `club.py` and `context_processors.py` (club facts in one place).
-- Commands: `startup` (run by the `cms` entrypoint under a DB lock), `db_preflight`, `seed_content` (R49/R54 guards;
-  `--sample-events` is a no-op until M3/M5), `run_jobs` (daily `clear_sessions` and `clear_login_attempts`).
-- `training/` (only `TrainingGroup` so far), `club_calendar/` and `contact/` are empty app shells for M3, M5 and M2.
-- `templates/base.html`, `templates/core/home_page.html` (minimal hero), `templates/errors/*`; `static/` is the mock-up
-  CSS/JS/fonts/images; `seed/assets/` holds the images used by `seed_content`.
-- Infrastructure: `Dockerfile` (targets `cms`, `web`), `docker-compose.yml` (production), `docker-compose.local.yml`,
-  `docker/` (nginx template, security headers public/admin, entrypoint). `cms` is only reachable by `web` over the
-  internal network; gunicorn must stay unreachable from the database network.
+- `core/`: `models.py` (user, `HomePage`, `AboutPage`, `HomeCard`, `Trainer`, `ClubPhone`, `DojoKunLine`, the site
+  settings `ClubInformation` and `TechnicalSettings`, abstract `CorePage`), `bootstrap.py` (idempotent start-up),
+  `content.py` (Dutch seed texts), `club.py` (menu and club facts), `phone.py`, `seed.py` (seed images and sample
+  content), `forms.py` (image limits), `jobs.py`, `wagtail_hooks.py` (R46 guards, snippet viewsets, 2FA),
+  `context_processors.py`, `templatetags/site.py` (`picture`, `club_json_ld`).
+- `contact/`: `models.py`, `forms.py`, `views.py` (form handling, signed tokens, PRG, 429 and CSRF branches),
+  `notifications.py` (claim/lease/retry/purge), `wagtail_hooks.py` ("Berichten").
+- `training/` (`TrainingGroup`, `FaqItem`, `TrainingPage`) and `club_calendar/` (`CalendarPage`, hero only).
+- Templates: `templates/{base,core,training,club_calendar,contact,errors}`. `docker/nginx.conf.template` and
+  `docker/proxy-cms.conf` hold the contact limiting.
 
-**What M2 starts from**
-- Home is a placeholder; Over ons, Contact, Training and Kalender pages do not exist yet. `contact/` has no model.
-- Add new content through `seed_content` and keep sample data flagged "voorbeeld" (AGENTS.md). Club facts belong in
-  site settings, not templates.
-- The contact form needs the nginx `contact` rate-limit zone (already in the nginx template, location `/contact/`) and an
-  internal route for the 429 page; this is M2 work. Mail stays off until SMTP variables are set.
+**What M3 starts from**
+- `TrainingPage` shows the hero, trial block and FAQ only; the schedule, closures and overrides (R4–R6, R50) are M3.
+  The Home page omits the hours block and "Volgende training" until the schedule function exists.
+- Seed content lives in `core/content.py` and `core/seed.py`; `--sample-events` is still a no-op.
+- Club facts stay in `ClubInformation`/`ClubPhone`; never hard-code them in templates.
 
-**Open items carried over (also listed in the status paragraph above)**
-- Not verified locally: real client IP behind nginx-proxy-manager, production MariaDB capabilities, `TRUSTED_PROXY`,
-  `clear_media` symlink test (skipped on Windows), Lighthouse.
-- Deferred: "Aanmelding deblokkeren" admin view (§9.3), static nginx error pages (M6), message purge and notification
-  retry jobs (M2–M6), full R42 device-guard coverage.
-- Ask the owner one question at a time for any product, content or data-model decision not settled in the plan, and
-  record the answer here.
+**Open items carried over**
+- Not verified: real client IP behind nginx-proxy-manager, production MariaDB capabilities, `clear_media` symlink test
+  (skipped on Windows), Lighthouse, real SMTP delivery.
+- Deferred: "Aanmelding deblokkeren" admin view (§9.3), static nginx error pages (M6), full R42 device-guard coverage.
+- Ask the owner one question at a time for any product, content or data-model decision not settled in the plan.
 
 ## 9. Original owner questions (answered)
 

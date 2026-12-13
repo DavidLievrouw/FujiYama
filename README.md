@@ -42,6 +42,21 @@ docker compose --env-file .env.local -f docker-compose.local.yml up --build
 - On first start the `cms` container migrates the database, creates the base content and the initial administrator
   (`INITIAL_ADMIN_EMAIL`/`INITIAL_ADMIN_PASSWORD` from `.env.local`; a password change is forced at first login).
 - Stop: `docker compose --env-file .env.local -f docker-compose.local.yml down` (add `-v` to delete the media volume).
+- Fill the site with the initial content (club facts, page texts, trainers, FAQ and seed images). This is a **full
+  reset** of all site application data, including accounts and messages, so use it on a fresh or disposable database:
+  `docker exec fuji-yama-local-cms python manage.py seed_content --confirm-reset=fujiyama`. In production it also needs
+  `ALLOW_DESTRUCTIVE_RESET=yes` for that single run; stop the site services and take a backup first.
+
+### Contact form and e-mail
+
+- Messages are always stored and visible under *Berichten* in the admin. They are deleted after 12 months
+  (*Instellingen > Technisch*, administrators only).
+- E-mail notifications to the club address (*Instellingen > Contactgegevens*) are sent by the `jobs` container within
+  about a minute, and only when `SMTP_HOST` is set (`SMTP_*` variables, see `.env.local.example`; locally Mailpit
+  catches them). Messages received while SMTP was off are never mailed afterwards. Failed notifications are retried
+  automatically (four attempts, five minutes apart); an administrator can retry a failed one from the message.
+- Rate limit: nginx counts contact POSTs per client address (5 per minute, burst 5) and only reports the verdict to the
+  application (`X-Limit-Req-Status`), which shows a 429 page that keeps the visitor's message. Bodies above 128 KiB get a 413.
 
 ## Checks (no CI; all run locally, all exit non-zero on failure)
 

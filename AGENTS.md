@@ -150,3 +150,19 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   proxied `/healthz`.
 - **Verification habit:** after any nginx or compose change, rebuild and run the stack, then check status codes, headers
   (public vs admin), forged `X-Forwarded-For`/`X-Real-IP`, and that gunicorn is unreachable from the database network.
+- **M2 – Wagtail:** `Page.save` runs `full_clean`, so a `null=True` foreign key without `blank=True` makes page creation
+  fail. `GroupPagePermission` takes a `permission` (the `change_page`/`publish_page` Permission objects), not a
+  `permission_type`. Set `settings_panels = []` on page models to remove scheduled publishing and expiry (R46). Hook
+  signatures: `before_unpublish_page(request, page)`, `before_delete_page(request, page)`,
+  `before_move_page(request, page_to_move, destination)`, `before_copy_page(request, page)`,
+  `before_bulk_action(request, action_type, objects, action_class_instance)`. A `BaseSiteSetting` row exists only after
+  the first save: tests that change it use `update_or_create(site=...)`. `MenuItem` has no badge; put the count in the label.
+- **M2 – Django/ruff:** constants such as `MAX_*_LENGTH` defined at module level in `models.py` are not attributes of the
+  model class. Ruff S105 flags names containing "token" (`FORM_EXPIRED`, a `noqa` on the signing salt). A signed token's
+  inner timestamp is not its signature age: expire-tests must patch `time.time`. `makemigrations` asks for defaults on
+  non-null additions even non-interactively: patch `NonInteractiveMigrationQuestioner.ask_not_null_addition` for one run.
+- **M2 – nginx:** `limit_req_dry_run on` plus `proxy_set_header X-Limit-Req-Status $limit_req_status` lets Django answer
+  429 with the visitor's input kept; an empty header value is dropped by nginx, so clients cannot forge it. Add
+  `client_max_body_size` explicitly where a plan states a body cap (413 verified).
+- **M2 – shell habits:** do not leave `out.txt`/`err.txt` or `*.tmp` files in the repo; curl cannot take a 140 kB argument,
+  use `--data-binary @file`.
