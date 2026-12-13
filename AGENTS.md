@@ -46,9 +46,12 @@
 
 - Dark and bold theme, red accent, Japanese-minimal accents (kanji with Dutch tooltips). Design tokens live in
   `:root` of the stylesheet. Mobile first; verify at 390 px and 1440 px.
-- Self-hosted fonts and assets only; no CDNs, analytics or third-party embeds. Only the map and Facebook links go out.
+- Self-hosted fonts and assets only; no CDNs, third-party analytics or third-party embeds. Only the map and Facebook
+  links go out. The one exception is the owner-approved, self-hosted, cookieless Matomo (PLAN-2.md, R59; planned for M7,
+  not implemented before it): no cookies, no banner, no tracker in the admin or for signed-in users.
 - Strict CSP: no inline scripts or styles (use a per-request nonce if inline is unavoidable). Adding any third-party
-  origin needs the owner's approval and a CSP change in `docker/security-headers.conf` (or its successor).
+  origin needs the owner's approval and a CSP change in `docker/security-headers.conf` (or its successor); the Matomo
+  origin (R59) is approved and is added only when `MATOMO_URL` is set.
 - Accessibility is a requirement: skip link, focus styles, contrast, alt text for every informative image, labelled form
   fields, keyboard-operable menu and tooltips, `lang` attributes for Japanese text.
 - Targets (Lighthouse, mobile): accessibility, best practices and SEO 100, performance ≥ 95. Keep markup semantic.
