@@ -200,6 +200,15 @@ TRAINERS = [
     },
 ]
 
+# The weekly hours of the mock-up: (group name, weekday with Monday = 0, start, end).
+TRAINING_SLOTS = (
+    ("Senioren (12+)", 2, "19:30", "21:00"),
+    ("Senioren (12+)", 4, "20:00", "21:30"),
+    ("Senioren (12+)", 5, "10:00", "11:00"),
+    ("Junioren (6+)", 2, "19:30", "21:00"),
+    ("Junioren (6+)", 5, "10:00", "11:00"),
+)
+
 FAQ = [
     (
         "Wat moet ik meenemen naar een proefles?",

@@ -14,13 +14,23 @@ from .models import AboutPage, ClubInformation, ClubPhone, DojoKunLine, HomePage
 EDITOR_GROUP = "Redacteur"
 DEFAULT_TRAINING_GROUPS = (
     {"name": "Senioren (12+)", "age_label": "12+", "order": 1},
-    {"name": "Junioren (6+)", "age_label": "6+", "order": 2},
+    {
+        "name": "Junioren (6+)",
+        "age_label": "6+",
+        "note": "De woensdagtraining is vanaf het 5de leerjaar.",
+        "order": 2,
+    },
 )
 
-# Model permissions of the editors (about 4-5 accounts): content, trainers, FAQ, club information, messages.
+# Model permissions of the editors (about 4-5 accounts): content, trainers, FAQ, training schedule, club information,
+# messages. The two training groups can only be edited, never added or deleted (R50).
 EDITOR_MODEL_PERMISSIONS = {
     ("core", "trainer"): ("add", "change", "delete", "view"),
     ("training", "faqitem"): ("add", "change", "delete", "view"),
+    ("training", "trainingslot"): ("add", "change", "delete", "view"),
+    ("training", "closureperiod"): ("add", "change", "delete", "view"),
+    ("training", "sessionoverride"): ("add", "change", "delete", "view"),
+    ("training", "traininggroup"): ("change", "view"),
     ("core", "clubinformation"): ("change",),
     ("contact", "contactmessage"): ("view", "change"),
 }

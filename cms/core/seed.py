@@ -1,5 +1,6 @@
 """Initial photos, cards, trainers and FAQ from the mock-up. Only `seed_content` (after a reset) calls this."""
 
+from datetime import time
 from pathlib import Path
 
 from django.conf import settings
@@ -36,7 +37,8 @@ def import_image(filename: str, title: str) -> Image:
 def seed_sample_content() -> None:
     """Fill the fresh site with the mock-up's photos and variable lists (R49: ordinary content, no sample flag)."""
     from contact.models import ContactPage
-    from training.models import FaqItem, TrainingGroup, TrainingPage
+    from training import clock
+    from training.models import FaqItem, TrainingGroup, TrainingPage, TrainingSlot
 
     images: dict[str, Image] = {}
 
@@ -82,6 +84,17 @@ def seed_sample_content() -> None:
         )
     for order, (question, answer) in enumerate(content.FAQ):
         FaqItem.objects.create(sort_order=order, question=question, answer=answer)
+
+    # The weekly hours start today: nothing is invented about the past (R30).
+    for group_name, weekday, start, end in content.TRAINING_SLOTS:
+        slot = TrainingSlot.objects.create(
+            group=groups[group_name],
+            weekday=weekday,
+            start_time=time.fromisoformat(start),
+            end_time=time.fromisoformat(end),
+            valid_from=clock.today(),
+        )
+        slot.save_revision()
 
     info = ClubInformation.objects.get()
     info.share_image = photo("og-image.jpg", PHOTO_TITLES["og-image.jpg"])
