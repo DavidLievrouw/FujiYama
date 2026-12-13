@@ -496,6 +496,57 @@ Reusing the temporary password as the new password does not clear the forced-cha
 healthchecks, headers, forged-header lockout, media/static caching, read-only containers, gunicorn unreachable from the
 database network. Implementation pitfalls found in M1 are recorded in `AGENTS.md` ("Lessons learned").
 
+### Handover to the next agent (state after M1)
+
+Read first: `AGENTS.md` (conventions and "Lessons learned"), this plan (§8 milestones, R58 workflow, §9b, §9c),
+`README.md` (commands). Work one milestone at a time and stop for the owner's OK at the end (R58).
+
+**Git state**
+- M1 is on `m1-skeleton` (pushed by the owner; commits `41c7e98`, `7983a4a`, `e224ee4`). Unless the owner says it was
+  merged, branch M2 from it: `git checkout -b m2-site-settings-pages`. Never merge, push to production or deploy.
+- The `phase-1-mockup` tag (R53) exists **locally only**; it was not pushed. Ask the owner to push it
+  (`git push origin phase-1-mockup`) because the README rollback depends on it.
+- `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
+
+**Local environment (this machine; not in git)**
+- MariaDB container `mariadb` (12.3.3) has databases `fujiyama` and `fujiyama_test` and user `fujiyama@%`. The password
+  is in `.env.local` (git-ignored; never print or commit it). `.env.local.example` lists every variable.
+- The local stack may still be running: `docker compose --env-file .env.local -f docker-compose.local.yml ps`.
+  Rebuild after code changes with `... up -d --build`. The dev admin is `INITIAL_ADMIN_EMAIL` from `.env.local`
+  (a password change is forced at the first login). Mail goes to Mailpit at <http://localhost:8025>.
+- Tests: `cd cms; uv run pytest` (56 pass, 1 skipped on Windows). Also `uv run ruff check .` and
+  `uv run ruff format --check .`. Browser checks: `uv run playwright install chromium` is already done on this machine.
+
+**Code map (`cms/`)**
+- `fujiyama/settings/{base,production,local,build,test}.py`; `fujiyama/urls.py` (`/healthz`, `/beheer/`, Wagtail).
+- `core/`: custom e-mail `User` (`models.py`, `forms.py`), axes lockout (`axes.py`), forced password change
+  (`middleware.py`), start-up (`bootstrap.py`: Home page, Site, "Redacteur" group, the two training groups, initial
+  admin), `preflight.py`, `locks.py`, `jobs.py`, `views.py` (healthz, error handlers), `wagtail_hooks.py` (owner-guarded
+  2FA device views, hidden menus), `club.py` and `context_processors.py` (club facts in one place).
+- Commands: `startup` (run by the `cms` entrypoint under a DB lock), `db_preflight`, `seed_content` (R49/R54 guards;
+  `--sample-events` is a no-op until M3/M5), `run_jobs` (daily `clear_sessions` and `clear_login_attempts`).
+- `training/` (only `TrainingGroup` so far), `club_calendar/` and `contact/` are empty app shells for M3, M5 and M2.
+- `templates/base.html`, `templates/core/home_page.html` (minimal hero), `templates/errors/*`; `static/` is the mock-up
+  CSS/JS/fonts/images; `seed/assets/` holds the images used by `seed_content`.
+- Infrastructure: `Dockerfile` (targets `cms`, `web`), `docker-compose.yml` (production), `docker-compose.local.yml`,
+  `docker/` (nginx template, security headers public/admin, entrypoint). `cms` is only reachable by `web` over the
+  internal network; gunicorn must stay unreachable from the database network.
+
+**What M2 starts from**
+- Home is a placeholder; Over ons, Contact, Training and Kalender pages do not exist yet. `contact/` has no model.
+- Add new content through `seed_content` and keep sample data flagged "voorbeeld" (AGENTS.md). Club facts belong in
+  site settings, not templates.
+- The contact form needs the nginx `contact` rate-limit zone (already in the nginx template, location `/contact/`) and an
+  internal route for the 429 page; this is M2 work. Mail stays off until SMTP variables are set.
+
+**Open items carried over (also listed in the status paragraph above)**
+- Not verified locally: real client IP behind nginx-proxy-manager, production MariaDB capabilities, `TRUSTED_PROXY`,
+  `clear_media` symlink test (skipped on Windows), Lighthouse.
+- Deferred: "Aanmelding deblokkeren" admin view (§9.3), static nginx error pages (M6), message purge and notification
+  retry jobs (M2–M6), full R42 device-guard coverage.
+- Ask the owner one question at a time for any product, content or data-model decision not settled in the plan, and
+  record the answer here.
+
 ## 9. Original owner questions (answered)
 
 1. **CMS:** ~~Wagtail or Umbraco?~~ **Answered: Wagtail**, provided it deploys with Docker on an Ubuntu host. It does:
