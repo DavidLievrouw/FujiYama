@@ -494,7 +494,7 @@ Placement of the later decisions (R50–R60) in the milestones; each milestone f
 - **M8:** first production deployment, staging-indexing note (R52, R53), production creation of the Matomo database,
   host name and first Matomo administrator (R59).
 
-**Status:** M1 implemented on branch `m1-skeleton` (not merged), awaiting the owner's OK. Deviations and deferrals:
+**Status:** M1 implemented on branch `m1-skeleton` (pushed), approved by the owner. Deviations and deferrals:
 `wagtail.documents` is installed because Wagtail 7.4's admin requires it (menu item hidden); startup also creates
 the Home page, Redacteur group and the two training groups (idempotent); the jobs service only runs the session and
 login-attempt cleanup so far (message purge and notification retries arrive with M2–M6); nginx 429 pages are inline
@@ -503,8 +503,9 @@ Reusing the temporary password as the new password does not clear the forced-cha
 healthchecks, headers, forged-header lockout, media/static caching, read-only containers, gunicorn unreachable from the
 database network. Implementation pitfalls found in M1 are recorded in `AGENTS.md` ("Lessons learned").
 
-**Status (M2):** M2 implemented on branch `m2-site-settings-pages` (branched from `m1-skeleton`, not merged), awaiting
-the owner's OK. Built: Home, Training, Kalender, Over ons and Contact pages with fixed sections (Training and Kalender are
+**Status (M2):** M2 implemented on branch `m2-site-settings-pages` (branched from `m1-skeleton`, pushed), **approved by
+the owner**. After review the photos were corrected to match the mock-up heights (lesson in `AGENTS.md`). Built: Home,
+Training, Kalender, Over ons and Contact pages with fixed sections (Training and Kalender are
 hero shells until M3–M5), club information and phone numbers as site settings (R56), trainers and FAQ as ordered
 snippets, the contact form (R48) with the "Berichten" admin section, e-mail notifications and retries (R27/R28), image
 upload limits (R22), the R46 page guards, seed content with images, and the retention purge. Deviations and deferrals:
@@ -521,18 +522,19 @@ Verified in M2: `ruff` clean, `makemigrations --check` clean, `pytest` 136 passe
 seeded, contact form to Mailpit, 429 after the burst of 5, forged `X-Limit-Req-Status`/`X-Real-IP` ignored, 413 above
 128 KiB, screenshots at 390 and 1440 px without overflow or console errors. Not verified: Lighthouse (M6), real SMTP.
 Implementation pitfalls found in M2 (Wagtail page validation and permissions, migrations, ruff, nginx dry-run limiting,
-shell habits) are recorded in `AGENTS.md` ("Lessons learned", entries marked M2).
+image sizing, shell habits) are recorded in `AGENTS.md` ("Lessons learned", entries marked M2).
 
 ### Handover to the next agent (state after M2)
 
-Read first: `AGENTS.md` (conventions and "Lessons learned"), this plan (§8 milestones, R58 workflow, §9b, §9c),
+Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1 and M2 entry before debugging), this plan
+(§8 milestones, R58 workflow, §9b, §9c),
 `README.md` (commands). Work one milestone at a time and stop for the owner's OK at the end (R58).
 
 **Git state**
-- M1 is on `m1-skeleton` (pushed), M2 on `m2-site-settings-pages` (branched from it, commits on top). Unless the owner
-  says they were merged, branch M3 from the M2 branch: `git checkout -b m3-training-schedule`. Never merge, push to
-  production or deploy.
-- The `phase-1-mockup` tag (R53) exists **locally only**; ask the owner to push it (`git push origin phase-1-mockup`).
+- M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages` (branched from it, commits on top); both are pushed and
+  approved. Unless the owner says they were merged, branch M3 from the M2 branch: `git checkout -b m3-training-engine`
+  (name per R58). Never merge, push to production or deploy.
+- The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
 
 **Local environment (this machine; not in git)**
@@ -541,7 +543,7 @@ Read first: `AGENTS.md` (conventions and "Lessons learned"), this plan (§8 mile
 - The local stack is running and was seeded with `seed_content --confirm-reset=fujiyama` (admin = `INITIAL_ADMIN_EMAIL`).
   Rebuild after code changes with `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`.
   Mail goes to Mailpit at <http://localhost:8025>.
-- Tests: `cd cms; uv run pytest` (136 pass, 1 skipped on Windows), `uv run ruff check .`, `uv run ruff format --check .`.
+- Tests: `cd cms; uv run pytest` (136 pass, 1 skipped on Windows, about a minute), `uv run ruff check .`, `uv run ruff format --check .`.
 
 **Code map (`cms/`)**
 - `core/`: `models.py` (user, `HomePage`, `AboutPage`, `HomeCard`, `Trainer`, `ClubPhone`, `DojoKunLine`, the site
