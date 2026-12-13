@@ -1,0 +1,988 @@
+# Fuji-Yama Karate Wachtebeke – Phase 2: responsive site with a CMS
+
+Status: **ready for implementation**. Owner decisions and analyst review are complete; nothing is built yet. Phase 1 (the
+approved mock-up) is described in [`PLAN.md`](PLAN.md). **§9b holds the accepted decisions: where it differs from an
+older sentence in this document, §9b wins.** Accepted refinements are merged into the relevant sections; §9c supplies
+the implementation contracts. Deployment prerequisites and manual acceptance are explicit milestone checks, not
+unanswered product decisions.
+
+## 1. Goal and constraints
+
+- Turn the approved mock-up (`mockup/`, 5 pages, dark and bold, Dutch nl-BE) into a responsive, production site.
+  The look and markup of the mock-up stay as they are; its CSS and assets are reused.
+- Page sections and their order are fixed, not a page builder. Content within those sections is editable.
+  Structured lists such as trainers can grow or shrink; the trainer count is not fixed (R36).
+- Content is edited by non-developers in a **FOSS CMS** (Dutch admin UI).
+- The training schedule is **data**, not text: fixed weekly slots, with weeks off, a summer break and one-off
+  overrides. The recurring hours are also shown on the home page, from the same source.
+- The calendar looks like the mock-up, with month navigation and a "Toon meer" button (no paging).
+  It is available on the website only; calendar exports and subscriptions are removed from scope (R35).
+- Home, Over ons and Contact content is editable in the CMS (§6).
+- Keep what the mock-up already has: strict CSP, no CDNs, self-hosted fonts, Lighthouse 100/100/100, Docker behind
+  nginx-proxy-manager (TLS), a small memory footprint, one image per release.
+
+## 2. Recommended CMS: Wagtail (Python/Django, BSD)
+
+Why it fits this site better than a generic page builder: the hard part is not pages, it is **structured data with
+rules** (weekly slots, closures, overrides, events). Wagtail is a CMS on top of Django, so custom models get a proper
+admin UI (lists, filters, date pickers, validation) next to the normal page editor, and the front end is plain
+server-rendered HTML templates, so the mock-up markup carries over almost 1:1.
+
+| Option | Licence | Verdict |
+|--------|---------|---------|
+| **Wagtail** | BSD | **Recommended.** Best editor UX for pages (StreamField blocks, preview, drafts, revisions, roles), custom models are first class, runs on MariaDB, Dutch admin included, server-rendered (no JS framework needed, CSP stays strict). |
+| Strapi | MIT (community) | Good admin and content types, but headless: needs a second app (Node front end) to render pages, plus API glue. More moving parts for a 5-page site. |
+| Umbraco | MIT | Same .NET stack as the owner's other apps, but MariaDB/MySQL is not officially supported (SQL Server/SQLite), heavier, and custom scheduling models are more work. |
+| Orchard Core | BSD | .NET and MySQL capable, but the editor experience is weaker for non-developers. |
+| Decap CMS / static generator | MIT | Git-based, no server. Fine for pages, a poor fit for recurring schedule + override logic and date-aware calendar paging. |
+| Directus, Payload (cloud-led licensing) | BSL / MIT | Directus is not FOSS (BSL). Payload is headless like Strapi. Not preferred. |
+
+Cost of the choice: the stack is Python (the owner's other apps are .NET). It is a self-contained container, so the
+operational surface is the same (Docker, MariaDB, nginx-proxy-manager), but future code changes need Django knowledge.
+If staying in .NET matters more than editor UX, the fallback is Umbraco on SQLite (see §9, question 1).
+
+## 3. Architecture
+
+```
+Browser ──TLS──> nginx-proxy-manager ──> fuji-yama-web (nginx: static + media, security headers)
+                                              └──> fuji-yama-cms (Wagtail/Django, gunicorn, port 8000)
+                                                        └──> MariaDB (shared instance, database `fujiyama`)
+```
+
+- **Rendering:** Django templates, server-rendered; no client framework. A few lines of vanilla JS stay (menu,
+  tooltips, contact form enhancement). No nginx micro-cache at first (R18).
+- **Static/media:** CSS, fonts and icons are collected at build time (`collectstatic`, hashed names) and served by
+  nginx. CMS uploads (photos) are resized by Wagtail into responsive `srcset` WebP/JPEG renditions (R21). The `media`
+  volume is written by `cms` only and mounted read-only in `web`; PNG fallbacks preserve transparency (R21).
+- **Security:** admin only at `/beheer/` (renamed from `/admin/`), HTTPS only, strong passwords, TOTP 2FA (required for
+  administrators, optional for editors), login throttling (R17, R19). The strict CSP applies to the public site; the
+  admin path gets its own, relaxed header block (R16).
+- **Repository layout:** `mockup/` stays untouched as the approved reference (R23). New code lives in `cms/` (Django
+  project, apps `core`, `training`, `club_calendar`, `contact`, templates, static, seed data), with a new `Dockerfile`,
+  compose files and `docker/`, replacing the mock-up ones in M1.
+- **Background jobs:** a `jobs` service (R7) runs the scheduled commands, including contact-notification retries (R27).
+- **Config:** secrets and `SITE_URL` via environment variables, same convention as today. No secrets in the repo.
+- **Backups:** out of scope (R7): the owner runs a PowerShell Core script on the Ubuntu host. The README documents
+  what to back up (database `fujiyama`, volume `fuji-yama_media`) and how to restore.
+
+## 3a. Docker Compose: dalion.eu and localhost (Rancher Desktop)
+
+Two compose files, same images, different wiring. The mock-up's `docker-compose.yml`, `Dockerfile` and `docker/` are replaced in M1 by new ones (R23).
+Both are drafts here; the real files, with the Dockerfiles, are created in M1 and tested on both targets.
+
+| | `docker-compose.yml` (production, dalion.eu) | `docker-compose.local.yml` (Rancher Desktop) |
+|---|---|---|
+| Run | `docker compose up -d --build` on the Ubuntu host | `docker compose --env-file .env.local -f docker-compose.local.yml up --build` |
+| Entry | nginx-proxy-manager → `fuji-yama-web:80`, no published port | `http://localhost:8080`, admin at `/beheer/` |
+| Database | shared MariaDB over the external network `motorsports_net`, database/user `fujiyama` | the existing local MariaDB container (`mariadb`) on the external bridge `mariadb_default`, database/user `fujiyama` (create once, like the other apps) |
+| Mail | none until SMTP is known (§9 question 4) | Mailpit catcher (pinned image version), UI at `http://localhost:8025`, ports bound to `127.0.0.1` only; confirmed by the owner |
+| Secrets | environment / `.env` on the server (git-ignored), never in the repo | dummy values in `.env.local.example`, copied to `.env.local` |
+| Hardening | read-only root FS, `cap_drop: ALL`, `no-new-privileges`, memory and PID limits, non-root | same, except relaxed where debugging needs it |
+| Debug | `DJANGO_DEBUG=false` | `DJANGO_DEBUG=true`; explicit manual reset/seed with `seed_content --confirm-reset=fujiyama --sample-events` (R49), never automatically at startup |
+
+Rancher Desktop: use the **dockerd (moby)** container engine so `docker compose` works as on the server (with
+containerd/nerdctl, use `nerdctl compose` and re-test). Both files only use features common to Docker Compose v2.
+
+Draft of the production file:
+
+```yaml
+services:
+  web: # nginx: static files, media, security headers, proxies to cms
+    build: { context: ., target: web }
+    image: fuji-yama-web:${VERSION:-latest}
+    container_name: fuji-yama-web
+    restart: unless-stopped
+    depends_on: { cms: { condition: service_healthy } }
+    expose: ["80"]
+    networks: [proxy, internal]
+    volumes:
+      - media:/media:ro
+    mem_limit: 96m
+    pids_limit: 64
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    sysctls: { net.ipv4.ip_unprivileged_port_start: "0" }
+    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    environment:
+      TRUSTED_PROXY: ${TRUSTED_PROXY:?set the actual nginx-proxy-manager network alias or IP}
+
+  cms: # Wagtail / gunicorn (2 workers), non-root; the only service that writes media
+    build: { context: ., target: cms }
+    image: fuji-yama-cms:${VERSION:-latest}
+    container_name: fuji-yama-cms
+    restart: unless-stopped
+    expose: ["8000"]
+    networks:
+      internal: { aliases: [cms-http] }
+      db: {}
+    environment: &cms-env
+      SITE_URL: ${SITE_URL:-https://fuji-yama.dalion.eu}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-fuji-yama.dalion.eu}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-https://fuji-yama.dalion.eu}
+      DB_HOST: ${DB_HOST:-mariadb}
+      DB_NAME: fujiyama
+      DB_USER: fujiyama
+      DB_PASSWORD: ${FUJIYAMA_DB_PASSWORD:?set in .env}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set in .env}
+      DJANGO_DEBUG: "false"
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
+    volumes:
+      - media:/app/media
+    healthcheck: # HTTP /healthz view, not manage.py
+      test: ["CMD", "python", "healthcheck.py"] # HTTP with the configured Host; see §9c.1
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+    mem_limit: 512m
+    pids_limit: 256
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+  jobs: # same image as cms; scheduled commands (R7), including notification retries (R27)
+    image: fuji-yama-cms:${VERSION:-latest}
+    container_name: fuji-yama-jobs
+    restart: unless-stopped
+    command: ["python", "manage.py", "run_jobs"]
+    depends_on: { cms: { condition: service_healthy } }
+    networks: [db]
+    environment:
+      <<: *cms-env
+      INITIAL_ADMIN_EMAIL: ""
+      INITIAL_ADMIN_PASSWORD: ""
+    mem_limit: 192m
+    pids_limit: 128
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "python", "jobs_healthcheck.py"] # stdlib-only heartbeat/state check, §9c.3
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+
+volumes:
+  media: { name: fuji-yama_media } # fixed name: the host backup script refers to it
+
+networks:
+  proxy: { name: "${PROXY_NETWORK:-proxy}", external: true }
+  db: { name: "${DB_NETWORK:-motorsports_net}", external: true } # network of the shared MariaDB
+  internal: { internal: true }
+```
+
+The local file defines the same `web`, `cms` and `jobs` services plus `mailpit`. It joins the existing external network
+`mariadb_default` (`DB_NETWORK`, `DB_HOST=mariadb`) instead of starting its own database, and publishes
+`ports: ["127.0.0.1:8080:80"]` on `web`. Local `web` does not trust incoming forwarded headers; local `jobs` also joins
+`internal` to reach Mailpit. The `fujiyama` database and user are created once in the local MariaDB by the owner
+(a documented SQL snippet without password; the password goes in `.env.local`). Migrations run at container start
+under a lock (R24); a first-run step creates the administrator from environment variables, which must be changed on
+first login. The Dockerfile has three targets: `cms` (Python, installs pinned requirements, runs `collectstatic`),
+`web` (nginx, copies the collected static files from the `cms` stage) and the shared base. The `web` nginx proxies
+`/healthz` and every application URL to `cms-http:8000`; `/static/` and `/media/` remain file-serving locations.
+It forwards the client address as described in R19; its former mock-up configuration (GET/HEAD only, static site root)
+is replaced. Binding, health, ownership and maintenance requirements in §9c.1 are part of the final compose files.
+The local `web` service also needs a non-internal network for its published port (§9c.10).
+The memory limits above are starting points (R20): measure with `docker stats` and adjust. Networks: production
+`proxy` (nginx-proxy-manager) and `motorsports_net` (shared MariaDB); local `mariadb_default`.
+
+## 4. Training page
+
+### 4.1 Data model (all editable in the CMS)
+
+| Model | Purpose | Key fields |
+|-------|---------|------------|
+| `TrainingGroup` | Exactly two **fixed, seeded** groups: "Senioren 12+", "Junioren 6+" (R50) | name (read-only for editors), age label, note (e.g. "De woensdagtraining is vanaf het 5de leerjaar."), order |
+| `TrainingSlot` | A **recurring** weekly slot | group, weekday, start time, end time, location (default: club location), active-from / active-until (optional). Permanent changes create a new validity period through "Wijzig vanaf datum" (R30). |
+| `ClosurePeriod` | No training for a date range: summer break, Christmas, a single week or day off | title, start date, end date, groups (R5: all by default), public message, "show on calendar" (default on) |
+| `SessionOverride` | A change for **one date** (R5: for the selected groups, all by default) | unique date, groups, kind: *cancelled* / *changed time* / *replaced by activity*, new start/end times (a pair, R44), category (for *replaced*, the same four activity categories as events, R41), title and text (e.g. "Gordelexamen", "Vriendjestraining"), optional location, "show on calendar" (default on). No link to a calendar event (R4). |
+
+Moving a training to **another date** is not an override kind: enter *cancelled* (or a closure) on the old date and an
+event on the new date. Every group-based field uses the same "Voor wie?" control (R5).
+
+### 4.2 How the schedule is computed
+
+One function, `sessions_between(from, to)`, is the single source of truth:
+
+1. Expand every active `TrainingSlot` into dated sessions in the range (using the club time zone, `Europe/Brussels`).
+2. Remove sessions that fall in a `ClosurePeriod` for their group (R6).
+3. Apply `SessionOverride`s to the remaining sessions of the selected groups: cancel, change the time, or replace.
+4. Apply the precedence rule of R4 once in the shared function: an event with the same date and start time wins over
+   a replacement only for the groups covered by that event. Other groups retain their replacement. Calendar entries
+   (§5), Training page details and the home page use this same resolved result. A cancelled winning event cancels
+   the matched replacement for those groups; it never restores the original training (R33).
+5. Return a `ScheduleWindow` containing resolved sessions (including cancellations) and overlapping closure metadata,
+   with the precise contract in §9c.4. Closed occurrences are absent from its sessions, not from its closure metadata.
+
+Everything below uses this function, so nothing is entered twice:
+
+- **Training page:** (a) the normal weekly hours per group, exactly like the mock-up, generated from the slots;
+  (b) a block "Komende trainingen" for today through today + 41 days (42 dates) showing only what deviates (week off, exam, open
+  training), with a clear label per item; (c) the active break banner, e.g. "Zomervakantie: hervatting op zaterdag
+  11/09/2027", with restart dates per group computed from the actual closure dates (R6).
+- **Home page:** the existing hours block is rendered from the same slots (so it can never disagree with the Training
+  page), plus "Volgende training" lines per group (R12) and the restart date after a break. While a session is in
+  progress, its line says "Nu training — tot 21:00"; only after it ends does the highlight select the next session
+  (R29).
+- **Calendar:** closures and overrides show up as entries automatically (§5).
+
+Normal weekly tables use the slots valid **today**. Future effective-dated changes within the 42-day window are also
+shown in the upcoming-changes block; the home page's next dated session already uses its applicable future hours.
+A replacement inherits the normal hours on its date unless both new times are supplied (R44). An event that wins
+under R4 can have no end time: do not invent one or claim it is currently in progress (§9c.4).
+
+### 4.3 Editor workflow (examples)
+
+- Summer break: add one `ClosurePeriod`, **typically around 20/06 – 10/09** (June through September). The editor
+  enters the actual dates for that year; these approximate dates are not hard-coded or an automatic annual rule.
+  No per-week or per-month work (R32).
+- A week or a single day without training: add a `ClosurePeriod` of that week or day.
+- Exam instead of the Saturday training (both groups): add a `SessionOverride` for that date, kind *replaced by
+  activity*, title "Gordelexamen". Both Saturday slots are replaced and the activity appears in the calendar.
+  Keep their normal hours, or enter both a new start and end to change them (R44).
+- Friends training (vriendjestraining): same, with title "Vriendjestraining: neem een vriend(in) mee".
+- Permanent change of day/hours: use **"Wijzig vanaf datum"**, enter the new day/hours and effective date. The CMS
+  ends the old slot the day before and creates its replacement automatically. The editor does not maintain two
+  records by hand, and historical hours are never rewritten (R30).
+
+Validation in the admin: end after start, no overlapping slots for the same group, an override must fall on a date on
+which at least one selected group has a slot and which is not inside a closure for those groups (R6), and closures
+cannot be inverted. Messages are Dutch and say what to fix.
+
+Historical weekly schedule data is protected on the server, including against deletion and revision restoration.
+An effective date cannot be in the past or change a training that has already started on that date. Validate the
+complete change before saving; the old and new validity periods are saved together or neither is saved (R30).
+
+**Past breaks and one-off changes may be corrected:** editors can add missing `ClosurePeriod` or `SessionOverride`
+records, edit them or delete mistaken records after their dates have passed. Edits have revision history (R15);
+deletion requires the normal confirmation. A past date is not itself an error for these models. For historical
+overrides, offer a past-date picker as well as the normal upcoming-date list, and validate against the stored slots
+on the chosen date with the same group/closure rules (R5, R6). These corrections update derived calendar entries;
+they do not create, backdate or rewrite recurring weekly slots (R38).
+
+Changing the club's default venue never rewrites saved activities or one-off changes. They retain their announced
+location until deliberately edited; new entries and recurring slots using the default follow the new value (R45).
+The explicit full-reset command is the sole exception to preserving stored history: it deliberately erases all site
+data, rather than being a schedule edit, migration or ordinary startup step (R49).
+
+## 5. Calendar
+
+### 5.1 Data
+
+`CalendarEvent`: title, category (*gordelexamen*, *open training*, *clubfeest*, *andere*),
+**one date** (`date`), **required start time**, optional end time (R43), "Voor wie?" (R5), location, description, "Zichtbaar op de
+website" flag and **"Geannuleerd" checkbox** (default off). A cancelled activity stays visible with the label
+"Geannuleerd"; hiding is a separate action (R33).
+**Activities are single-day: an end time must be later than the start on the same date; no event end-date field or
+multi-day activity handling** (R40, R43). Training breaks remain
+`ClosurePeriod` date ranges, including the June–September summer break.
+**No "vakantie/geen training" category for manual activities or replacements** (R41). Enter periods without training
+as closures, or cancel a particular training through an override. Their calendar entries and "geen training" labels
+are derived automatically. An ordinary calendar activity does not cancel regular training; cancelling the activity
+itself still uses "Geannuleerd" (R33).
+**Past events remain editable for corrections**, with revision history; this does not change
+historical recurring training hours (R31). Events may fall inside a closure (R6). Closures and all `SessionOverride`s
+(cancelled, changed, replaced) appear in the calendar automatically (no double entry; their "show on calendar" flag
+can hide them), with the group-aware precedence rule of R4. A replacement remains visible for groups not covered by
+a matching event; it is hidden completely only when no affected groups remain. Derived entries are not stored;
+they are computed from the schedule function.
+
+### 5.2 Presentation and navigation
+
+- Same look as the mock-up (date block + title + details), **grouped per month** with a month heading.
+- An activity appears in the month containing its single date (R40).
+- A closure appears **once in each visible month it overlaps**, with its full date range, even
+  when it started before the visible window. A summer break around 20/06 – 10/09 therefore appears under June,
+  July, August and September when those months are visible. This repeats the presentation, not the stored item (R32).
+- **Default view:** "Komende activiteiten": from today (including closures already running) to the end of the
+  **next** calendar month. **No paging.** "Toon meer" (`?maanden=N`, plain link) adds one month per click, up to 12
+  months ahead (R3).
+- **Month selector:** previous/next month buttons and a month/year dropdown, from the month of the earliest item up to
+  12 months ahead. URLs are real and shareable: `/kalender/` (upcoming), `/kalender/2027/01/`. Works without
+  JavaScript (plain GET form and links). Past events are reachable through the month selector (archive).
+- Items limited to one group show a badge ("Alleen senioren").
+- Cancelled activities remain in the appropriate upcoming/month/archive view with a visible text label
+  **"Geannuleerd"**; cancellation is not conveyed by colour alone (R33).
+- Mobile first: the month dropdown and buttons stack on narrow screens. A grid month view (7-column), a category
+  filter and a "show regular trainings" toggle are **not** in phase 2 (R25).
+
+## 6. Editable pages and shared content
+
+The idea for non-technical editors: **every page is a form in the CMS** with labelled fields in fixed sections. The editor
+clicks Pages → Over ons → Edit, changes text or photos, previews, and publishes. The design cannot be broken because
+text goes into predefined fields, not free HTML. Editors cannot add, remove or reorder page sections. The already
+specified training/calendar/contact enhancements remain; they are not a general layout editor (R36).
+
+| Page | How it is managed |
+|------|-------------------|
+| **Home** | Fixed mock-up sections: hero, audience cards, hours, trial lessons, location. Headings, text, photos and CTA labels/targets are editable in those positions; the audience section has exactly three cards (title, text, image with alt text, link). Hours, "volgende training" and restart date are computed (§4); club location comes from site settings. **No trainers teaser**: it is absent from the approved mock-up (R36). |
+| **Training** | Hero title/kicker/intro, trial-lesson section text/CTA and FAQ heading are editable fields in the existing sections. Hours, group notes, breaks and upcoming changes come from the training models; location comes from site settings and FAQ items from their shared list. No arbitrary section blocks (R36). |
+| **Kalender** | Hero title/kicker/intro are editable fields. Navigation, month headings and activity lists are rendered from the calendar data, not entered as page content. No arbitrary section blocks (R36). |
+| **Over ons** | Fixed order: trainers/bestuur, karate history, the five Dojo Kun rules, club history. Page headings/intros, restricted rich-text history fields, structured Dojo Kun text (Japanese, romanisation, Dutch) and the club-history photo are editable. **Trainers/bestuur** are a separate **variable-length list** (name, role, photo, bio, order): editors can add, remove and reorder trainers without changing the section layout. Never hard-code four cards (R36). |
+| **Contact** | Intro text, **editable static privacy notice** and optional link (R8, R37), plus **site settings** (single place, used in the footer on every page too): e-mail, phone numbers with names, address, map link, Facebook URL. The form is a normal Django form with a custom `ContactMessage` model (R14): submissions are stored in the admin and, once SMTP exists, notifications go to the club e-mail address in site settings (R26); honeypot + minimum fill time + rate limit + CSRF; the mock-up's visual validation is kept. |
+| **FAQ** | A list (question, answer, order) used on the Training page. |
+| **Footer, menu, "Gratis proefles" button** | Footer text, the header button label, the sticky mobile button label and their shared target are site settings, so they are changed once instead of in five files (the mock-up repeats them; §9c.10). The five menu items are fixed in the template (R22). |
+| **Japanese accents** (kanji, tooltip texts) | Optional text fields per page (kanji + Dutch explanation), prefilled from the mock-up. |
+
+Roles (R2, R13, R42): **administrators** (any administrator can create other administrators and editors) manage users,
+other users' 2FA resets and technical settings; **editors (Redacteurs)** edit content, schedule, calendar, trainers,
+FAQ, messages and the club information. Everyone can manage their **own** authenticator. Revisions (and drafts for
+pages) allow undoing a mistake (R15).
+
+## 6a. Designed for a non-technical editor
+
+Principles (they also guide the build):
+
+- **Dutch everywhere** in the admin: menus, field labels, buttons, errors. Every field has a short help text
+  ("Dit verschijnt bovenaan de pagina"). No technical terms (no "slug", "StreamField", "snippet": we rename them to
+  "Webadres", "blok", "lijst").
+- **A cut-down admin:** the menu shows only *Pagina's*, *Training*, *Kalender*, *Trainers*, *Veelgestelde vragen*,
+  *Berichten*, *Afbeeldingen* and *Instellingen → Contactgegevens*. Developer features are hidden for editors.
+- **One place per fact:** hours, address and phone numbers are typed once; the site shows them wherever needed.
+- **Safe by design:** no free HTML or page builder, fixed section fields, required fields marked, mistakes caught with clear messages
+  (e.g. "Het einduur moet na het beginuur liggen"). **Preview** is available and recommended before publishing a page,
+  not a compulsory gate (R47). **Drafts** (pages) and
+  **revisions** (the content models in R15) allow undoing ("Terug naar vorige versie"); see R15.
+- **Guided common tasks:** a "Snel aan de slag" dashboard panel with big buttons: *Geen training toevoegen*,
+  *Activiteit toevoegen*, *Training verplaatsen of vervangen*, *Contactgegevens wijzigen*.
+- **Plain-language editor guide** (Dutch, 2–3 pages with screenshots, delivered in M6). No screencasts (R25).
+- **Alerts:** the dashboard warns when the calendar has no upcoming events, or when a break is about to end without a
+  restart date being obvious, and (for the administrator) when e-mail notifications are off. After saving, the editor
+  sees a link "Bekijk op de website".
+- **Sign-in:** a simple login with the person's e-mail address (R13), password reset by e-mail once SMTP exists
+  (until then the administrator resets it), optional 2FA that is set up once for the editor. Five incorrect password
+  attempts cause a 15-minute block; an administrator can unlock earlier (R39).
+  Editors use their account menu's *Tweestapsverificatie* option to set up or remove their own authenticator. If they
+  lose access to it, an administrator resets it; editors cannot reset anyone else's device (R42).
+
+## 6b. Editor workflow per page
+
+All workflows start the same way: open `https://…/beheer/`, sign in, use the dashboard. After saving, click
+*Bekijk op de website* to check the result.
+
+### Home
+1. *Pagina's → Home → Bewerken*.
+2. Change the headline, intro text, the three cards (kids / volwassenen / proefles) or the photos. For a photo,
+   click *Afbeelding kiezen*, upload, and fill in the "beschrijving" (alt text; the form requires it).
+3. Click *Voorbeeld*, then *Publiceren*.
+- **Not edited here:** the trainingsuren, "volgende training" and the restart date after a break. They update by
+  themselves from the Training section (§4).
+
+### Training: normal hours (rare)
+1. *Training → Trainingsuren*. Each group (Senioren, Junioren) lists its weekly slots.
+2. For a permanent change, choose **"Wijzig vanaf datum"**, enter the new day/time and "Geldig vanaf". The CMS
+   automatically ends the old slot the day before and creates the new slot. Historical hours stay unchanged.
+   *Nieuw uur toevoegen* is for an additional weekly slot, not for changing an existing one.
+3. *Opslaan*. The Training page and home page use the old hours until the effective date and the new hours from
+   that date onward. A date that would change historical or already-started training is rejected with a clear
+   Dutch explanation (R30).
+
+### Training: week off, break or one-time change (common)
+1. Dashboard → *Geen training toevoegen*: fill in the first and last day, a short reason (e.g. "Zomervakantie") and
+   whether it concerns all groups. *Opslaan*. The weeks disappear from the schedule, a banner shows the break and the
+   restart date, and the break appears on the calendar.
+2. Dashboard → *Training verplaatsen of vervangen*: normally pick the date from a list of
+   **real upcoming training dates** (no guessing the date; the groups that train that day are preselected), then choose *Geen training*, *Ander uur* or
+   *Vervangen door activiteit* (e.g. gordelexamen, vriendjestraining), add a text, *Opslaan*. Moving a training to
+   another date: *Geen training* on the old date plus a new activity on the new date.
+3. Past breaks and one-off changes can also be added or edited to correct mistakes. For an override, use the
+   past-date picker when correcting an earlier training; the CMS checks the actual historical slots on that date.
+   Stored historical weekly hours stay unchanged (R38).
+4. To remove a mistaken item, open it in the list and click *Verwijderen* (a confirmation asks first). This is also
+   allowed for past breaks and one-off changes. Revision history covers edits; do not promise that deleting a record
+   can be undone through its revisions.
+
+### Kalender
+1. Dashboard → *Activiteit toevoegen* (or *Kalender → Nieuwe activiteit*).
+2. Fill in title, category (dropdown), **one date** (date picker), **start time** and optional end time, location and
+   text. *Opslaan* publishes it; untick *Zichtbaar op de website* to hide it without deleting it.
+   To cancel a real activity, tick **"Geannuleerd"** and save instead of hiding or deleting it. The activity remains
+   visible with that label (R33).
+3. Old activities stay in the archive automatically and can still be opened, corrected and saved. Changes have
+   revision history, just like future activities (R31). Breaks and replaced or cancelled trainings from the Training
+   section appear by themselves, so nothing is entered twice.
+4. For a day or period without training, use *Training → Geen training toevoegen*, or the *Geen training* option
+   under *Training verplaatsen of vervangen*. The calendar entry appears automatically; do not create a separate
+   activity for this (R41).
+
+### Over ons
+1. *Pagina's → Over ons → Bewerken*. Edit the labelled fields for the fixed sections: trainers introduction, karate
+   history, the five Dojo Kun rules and club history. History text uses a simple editor (bold, lists, links only);
+   there is no *Blok toevoegen* or page-section reorder control.
+2. Trainers/bestuur: *Trainers → Nieuwe trainer* (name, role, photo with description, short bio, order). Use
+   *Verwijderen* with confirmation to remove a trainer, or change the order field to reorder the list. There is no
+   fixed trainer count. *Opslaan* updates the cards on **Over ons** immediately; these cards are not shown on Home.
+3. For page-field changes: *Voorbeeld* → *Publiceren*. Trainer-list changes have their own save/revision workflow
+   and do not require republishing the page (R15, R36).
+
+### Contact
+1. *Instellingen → Contactgegevens*: e-mail, phone numbers (name + number), address, map link, Facebook link. Saved once;
+   they update the Contact page **and the footer of every page**. The e-mail address is also the recipient of
+   contact-form notifications; changing it does not change the technical SMTP settings (R26).
+2. *Pagina's → Contact*: intro text, the static privacy notice and optional link, and the "bedankt" message after
+   sending. If the administrator changes the message retention period, update the notice manually; it is not
+   synchronised with that setting (R37).
+3. Incoming messages: *Berichten*. Once SMTP exists the club gets an e-mail for each one; the list is the record, with
+   a *Beantwoord* tick. Every accepted message is saved here even when SMTP is disabled or sending fails. The
+   *E-mailmelding* column and filter show *Uitgeschakeld*, *Wacht op verzending*, *Verstuurd* or *Verzenden mislukt*,
+   independently of *Nieuw / Beantwoord*. The detail view shows the attempt count, last attempt, next retry (if any)
+   and sent timestamp. After a failure, the administrator sees a warning and can use *Probeer opnieuw* after the
+   automatic retries are exhausted (R27). Enabling SMTP does not send historical messages (R28).
+   Invalid or blocked submissions are rejected with a clear error, not a simulated thank-you response (R48).
+
+### Veelgestelde vragen
+*Veelgestelde vragen → Nieuwe vraag*: question and answer; the order number controls placement on the Training page.
+
+### Pages the editor cannot break
+Menu items, page structure, layout, colours and security settings are not editable by editors; changes there go through
+the developer (a deliberate trade-off for safety).
+Editors can publish page changes but cannot unpublish the five core pages, including through scheduled expiry or
+bulk/direct actions. Administrators retain the ability to unpublish (R46).
+
+## 7. Responsiveness, accessibility, performance
+
+- Reuse the mock-up CSS, fonts and icons (copied into `cms/static`, R23; mobile first, verified at 390 px and 1440 px);
+  add responsive images (`srcset`, `sizes`, explicit width/height, lazy loading below the fold), and keep the
+  self-hosted Inter font.
+- Targets stay as in phase 1: Lighthouse mobile accessibility, best practices, SEO 100 and performance ≥ 95.
+- SEO: absolute `og:`/canonical URLs from `SITE_URL`, `sitemap.xml`, `robots.txt`, `Event` and `SportsActivityLocation`
+  JSON-LD (`application/ld+json` needs no nonce, R16; CSP stays strict), `lang="nl-BE"`, dates `dd/MM/yyyy`, 24 h time.
+- URLs as in R9; no legacy redirects from the JouwWeb site.
+
+## 8. Milestones
+
+| # | Milestone | Result |
+|---|-----------|--------|
+| M0 | Decisions | Owner decisions complete through R58; implementation contracts in §9c (incl. §9c.10). Wagtail 7.4 LTS / Django 5.2 LTS confirmed. |
+| M1 | Skeleton | Django/Wagtail project in `cms/` (custom e-mail user model, 2FA, axes), MariaDB, Dutch admin, Dockerfile (targets `cms`/`web`), both compose files incl. `jobs`, nginx config with real-IP handling (R19), `/healthz`, base template from the mock-up (header, footer, copied CSS, CSP), `seed_content` skeleton, acceptance tests for the client IP and password lockout (R39). `mockup/` untouched. |
+| M2 | Site settings and pages | Fixed-section forms for Home, Over ons, Contact (custom `ContactMessage`, privacy notice, e-mail behind SMTP settings), variable trainer and FAQ lists (R36); content seeded from the mock-up (`seed_content`). |
+| M3 | Training engine | Models, `sessions_between`, admin validation (R5, R6), effective-dated hours workflow and historical protection (R30), unit tests (summer break, week off, replacement, audience per group, event precedence R4, restart date per group, current-session start/end boundaries R29, permanent changes preserving past hours R30, past closure/override corrections R38, DST, year boundary). |
+| M4 | Training page and home hours | Rendered from the engine; "komende trainingen", break banner, "volgende training" per group (R12), "Nu training" while a session is in progress (R29). |
+| M5 | Calendar | Single-day activities (R40), derived entries from closures/overrides, month navigation, "Toon meer" window (R3), multi-month closures (R32), visible cancellation (R33). Website calendar only (R35). |
+| M6 | Hardening and quality | Security headers incl. admin path (R16), jobs (R7), message retention purge, sitemap, Lighthouse and screenshots at 390/1440 px, simplified admin (dashboard quick tasks, hidden developer menus), resource measurement (R20), README (backup/restore information, break-glass procedure), Dutch editor guide with screenshots, and a usability test with the actual editor. |
+| M7 | Go-live preparation | First production deployment and cutover from the mock-up (R53), content review by the owner, final approval on dalion.eu, handover. The DNS/hostname migration is out of scope; check the domain registrar and the `info@` mailbox (R10). |
+
+Testing: unit tests for the schedule engine and calendar queries (the logic that matters), Django test-client tests
+for pages and the contact form, and Playwright/Lighthouse smoke checks at both widths.
+
+Placement of the later decisions (R50–R58) in the milestones; each milestone follows the R58 workflow:
+
+- **Before M1:** create the `phase-1-mockup` tag (R53).
+- **M1:** tooling and README commands (R57), reset-command skeleton with the production lock (R54), the two fixed
+  groups in the seed (R50), Dutch Django error templates on the base template (R55), AGENTS.md "Working in this
+  repository" commands brought up to date for the new Dockerfile/compose files.
+- **M2:** phone-number name field and footer short label, copyright, two button labels, share image, tooltip texts (R56, §9c.10).
+- **M3:** group-edit restrictions on slots/validation (R50).
+- **M5:** closure entries in continuing months (R51).
+- **M6:** static nginx error pages (R55), `robots.txt`/`sitemap.xml` (R52), README with the production cutover and
+  rollback steps (R53).
+- **M7:** first production deployment, staging-indexing note (R52, R53).
+
+## 9. Original owner questions (answered)
+
+1. **CMS:** ~~Wagtail or Umbraco?~~ **Answered: Wagtail**, provided it deploys with Docker on an Ubuntu host. It does:
+   Linux container (Python slim image, gunicorn, non-root), no Windows dependency.
+2. **Database:** ~~shared MariaDB or dedicated?~~ **Answered: shared MariaDB**, new database `fujiyama` with its own
+   dedicated user limited to that database (same pattern as the `moviedb` and motorsports databases). The password
+   comes from the environment only (`FUJIYAMA_DB_PASSWORD`), never from the repo.
+3. **Editors:** ~~who edits?~~ **Answered: option B.** One administrator plus editor accounts (about 4–5 people in
+   total). Editors can change content, schedule, calendar and club information and publish, but cannot manage users, other users' 2FA
+   or technical settings (R2). Accounts are created by administrators (any administrator can create other
+   administrators, R13); no public registration. The revision history shows who changed what.
+   - **Password login protection (R39):** five failed password authentications block the **IP/e-mail combination**
+     for 15 minutes. A successful sign-in resets its counter; 15 minutes without failures also expires an incomplete
+     counter. Attempts made while blocked **do not extend** the block. Other accounts on the same IP and the same
+     account on another IP are separate combinations. Verification codes retain the OTP package's own throttling.
+   - Use `AXES_FAILURE_LIMIT=5`, `AXES_COOLOFF_TIME=timedelta(minutes=15)`,
+     `AXES_LOCKOUT_PARAMETERS=[["ip_address", "username"]]`, `AXES_RESET_ON_SUCCESS=True`,
+     `AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT=False` and `AXES_USE_ATTEMPT_EXPIRATION=False`.
+     Keep `AXES_ONLY_ADMIN_SITE=False`: that option targets Django's admin, not Wagtail. Use the database handler;
+     no rolling-window or progressive-tier policy.
+   - **One combination, one expiry:** share the login's canonical account e-mail with Axes, not raw submitted casing.
+     Use a small `AxesDatabaseHandler` subclass that normalises its failure-record `request.axes_user_agent` to a
+     constant before delegating to the base handler. The stock handler creates separate failure rows per user agent,
+     whose different expiry times can otherwise shorten a combined lockout. Do not modify the actual request header
+     or add a separate lockout model/service. Mask usernames/e-mail, IPs, passwords and OTP values in Axes logging.
+   - Show HTTP 429 with a Dutch message such as "Te veel mislukte aanmeldingen. Probeer later opnieuw of vraag een
+     administrator om hulp." Add **"Aanmelding deblokkeren"** to the administrator's user-management view: a
+     CSRF-protected POST calls `axes.utils.reset(username=<canonical account e-mail>)` for the selected existing
+     account, clearing its blocks across IPs but not other accounts. Require an authenticated, 2FA-verified
+     administrator on the server; never call the reset API with an empty username (that could reset everyone).
+     No separate Django admin interface.
+   - Test the fifth failure, a correct password while blocked, expiry after 15 minutes, no extension from blocked
+     attempts, success reset, casing/user-agent variations, independent combinations and administrator-only reset.
+     Verified against Axes 9.0's [database handler](https://raw.githubusercontent.com/jazzband/django-axes/9.0.0/axes/handlers/database.py)
+     and [reset API](https://raw.githubusercontent.com/jazzband/django-axes/9.0.0/axes/utils.py).
+4. **Contact form e-mail:** ~~how?~~ **Answered: option C** (e-mail and storage in the admin). Recipient: the club
+   e-mail address in site settings, initially `info@fuji-yama-karate.be` (R26). Editors can change this address in one
+   place; notifications follow that configured address, not a separate hard-coded or environment-based recipient.
+   **No SMTP account yet**, so for now:
+   - Every accepted message is **saved before any SMTP attempt**, under *Berichten* (name, e-mail, text, date, status
+     *Nieuw / Beantwoord*). Disabled or failing SMTP never loses or deletes the message.
+   - The same list provides the notification overview: an *E-mailmelding* column/filter and delivery details
+     (status, attempt count, last attempt, next retry, sent timestamp). Message content is stored once; notification
+     metadata is kept with the message, not in a second inbox (R27).
+   - The dashboard shows a prominent panel "Nieuwe berichten (n)" and the menu item carries a new-message badge, so
+     the editor sees new requests at once after logging in.
+   - Visible to administrators and editors (they are the club's contact people); a "Beantwoorden" button opens the
+     visitor's address in the mail client.
+   - Messages are deleted automatically after 12 months (privacy), configurable. Message text is never logged.
+   - E-mail sending is built behind a setting; when SMTP details exist (host, port, user, password as environment
+     variables) it is switched on without code changes. Until then the site works and mail is skipped with a warning
+     on the dashboard ("E-mailmeldingen staan uit").
+   - Enabling SMTP starts notifications for **new submissions only**. Historical messages received while SMTP was
+     disabled stay in *Berichten* with their notification status unchanged; they are not queued or sent automatically
+     (R28).
+   - If sending fails **after the message is saved**, the visitor still sees the normal thank-you message (which
+     confirms receipt, not e-mail delivery). The administrator sees a warning. There are three automatic retries,
+     scheduled five minutes apart through `jobs`; after those fail, an administrator can retry manually. Saving the
+     message itself failing is an error, never a thank-you response (R27).
+   - Development uses a local mail catcher, so the flow is testable without a real account.
+   - Later option: SMTP can be your mail host, or a free-tier transactional service; we decide when you are ready.
+5. **Location:** ~~school or sports hall?~~ **Answered: option B.** The default location for all trainings and events is
+   "Sporthal Sint-Laurens, Vrije Basisschool Sint-Laurens, Dr. Jules Persynplein 5, 9185 Wachtebeke" (stored once in
+   the site settings, prefilled in every form). In rare cases a slot, override or event can enter another location,
+   which is then shown instead (with a map link). The mock-up's school-only wording on the Training page is adjusted
+   to mention the sporthal. A default-location change does not rewrite saved activities/one-offs (R45).
+6. **Closures per group:** ~~needed?~~ **Answered: A.** A closure applies to all groups by default; the editor can
+   untick a group (e.g. only Junioren off). The public text then names the affected group.
+7. **Calendar:** ~~list or grid?~~ **Answered: A (list per month).**
+   - The default view "Komende activiteiten" is a **rolling window**: from today to the **end of the next calendar
+     month** (on 29/11 it shows everything up to 31/12; on 01/12 up to 31/01), so a month ahead is always visible. It is
+     **not paged** (R3): "Toon meer" adds one more month per click, up to 12 months ahead. Empty month: a friendly
+     message.
+   - The month selector (previous/next, month/year dropdown) and the archive of past months work as described in §5.2.
+   - Calendar exports, downloads and subscriptions are **removed entirely** (R35). The website calendar remains.
+8. **Past events:** ~~keep or hide?~~ **Answered: A.** Kept forever and browsable through the month selector (archive).
+   Past calendar activities remain editable for deliberate corrections, with revision history (R31); archive
+   retention does not make their content read-only.
+9. **Content:** ~~who writes it?~~ **Answered: A.** The owner supplies the real content before go-live. The CMS is
+   seeded with the mockup content by the `seed_content` command. **Superseded by R11:** no sample flag, badge, filter
+   or bulk action; seeded content is ordinary content that editors or the administrator edit or delete. Invented events
+   are only seeded with `--sample-events`. Go-live checklist (M7): the owner reviews all content.
+10. **Hosting URL and old links:** ~~which?~~ **Answered: A.** Until final approval everything runs on
+    `fuji-yama.dalion.eu`. At go-live the site moves to `www.fuji-yama-karate.be`, with the dalion.eu name redirecting
+    to it. **Superseded by R9:** no redirects of old JouwWeb paths (the legacy site is not hosted). The owner controls
+    the host names. **The DNS/hosting migration itself is out of scope for this plan**; the plan only
+    delivers what it needs: `SITE_URL`-driven absolute URLs and `ALLOWED_HOSTS`/CSRF trusted origins
+    configurable per environment (so the switch is a configuration change, not a code change).
+11. **Admin hardening:** ~~2FA?~~ **Answered: A.** Authenticator-app two-factor login is **required for the
+    administrator** and **optional for editors** (who sign in with e-mail and password; a friendly "Beveilig je account"
+    prompt explains how to enable it). Login throttling and strong-password rules apply to everyone. Password reset by
+    e-mail needs SMTP (question 4); until then the administrator resets passwords manually from the user screen.
+    **Implementation (checked):** Wagtail itself (current 8.1, LTS 7.4) has no built-in MFA in its release notes or
+    settings docs. Use the maintained `wagtail-2fa` package (django-otp TOTP; declares support for Wagtail 7 and 8,
+    Django 5.2/6.0; the baseline is Wagtail 7.4 LTS / Django 5.2 LTS, R1). Set `WAGTAIL_2FA_REQUIRED=True` with
+    `VerifyUserPermissionsMiddleware` to require 2FA for administrators while editors remain optional (R13).
+    The package supplies enrolment and own-device management. Add explicit server-side guards for other-user device
+    access/reset (R42), Dutch labels and the separate password-login throttling (R39); do not assume hidden controls
+    or the package defaults enforce the complete site policy.
+    Recovery: a 2FA-verified administrator can reset another user's device; keep a documented break-glass procedure (`manage.py` in the
+    container) for the administrator account.
+    **Admin address:** the admin lives on a path of the same host name (`https://<site>/beheer/`), not a separate DNS
+    name; see §3.
+
+## 9a. Status
+
+All 11 original questions and the final seven owner decisions are answered. Accepted refinements through R58 are
+recorded in §9b and merged above; §9c closes the technical specification gaps. **Ready for implementation; no product
+decisions remain.** Deployment preflight (M1), editor usability acceptance (M6) and content/go-live approval
+(M7) must still be performed during implementation; do not report them as already passed.
+
+## 9b. Analyst review: decisions
+
+| # | Topic | Decision |
+|---|-------|----------|
+| R1 | Version baseline | **Wagtail 7.4 LTS** (security support until 02/11/2027), **Django 5.2 LTS**, **Python 3.13** (slim image, pinned), `wagtail-2fa` 2.x, MariaDB 10.5+ (local is 12.3.3; verify the production version in M1). Pin exact versions in a lock file. A planned upgrade to Wagtail 8.3 LTS (due 04/05/2027, supported until 11/2028) is a separate task after go-live, one feature release at a time. Django 6.1 is excluded from this baseline: `wagtail-2fa` advertises Django 5.2/6.0 compatibility, not verified 6.1 support. |
+| R2 | Editor permissions | **Editors** can change content, schedule, calendar, trainers, FAQ, messages **and the club information** (contact details, address, default location, Facebook link, "Gratis proefles" button, footer text). They can manage their **own** authenticator (R42). **Only administrators** manage users, other users' 2FA resets and technical settings (SMTP, message retention period). This replaces "cannot manage users or settings" in §9.3 and §6. |
+| R3 | Calendar window | The default view "Komende activiteiten" runs from today (including closures already running) to the end of the next calendar month. Activities have one date (R40). **No paging and no page-size selector.** A plain link "Toon meer" (`?maanden=N`, works without JavaScript) adds **one more month per click**, up to a maximum of 12 months ahead (end of the 12th month after the current one; the link then disappears). Calendar entries stay grouped under month headings; a month without entries shows "Geen activiteiten gepland". The month selector, shareable `/kalender/YYYY/MM/` URLs and the archive of past months stay. This replaces the paging and "10/25" text in §5.2 and §9.7. |
+| R4 | Replacement vs event | A `SessionOverride` is self-contained (kind, title, category from the same dropdown as events, optional time pair, location and text); the optional link to `CalendarEvent` (§4.1) is **removed**. A replaced slot is never shown as a regular training. A replacement appears on the Training page and, automatically, in the calendar. **Group-aware precedence rule:** if a visible `CalendarEvent` exists on the **same date with the same start time**, the event wins **only for the groups it covers** (its title, time, location and text are shown, also in "Komende trainingen" and the home page). The replacement retains its own details for the other groups, and its calendar entry is limited to those remaining groups; it is hidden completely only when none remain. Disjoint audiences do not supersede each other. Different start times: both are shown. All activities now require a start (R43). The rule only dedupes the replacement's entry; it never hides a regular, unreplaced training. This is a very rare edge case, handled using the existing group selection. Implemented once, in the shared schedule/calendar function, with unit tests for identical, partially overlapping and disjoint audiences. |
+| R5 | Audience (groups) | `CalendarEvent`, `ClosurePeriod` and `SessionOverride` all get the same "Voor wie?" field: a selection of training groups (`TrainingGroup`, at least one), **all groups ticked by default** (about 99% of cases). Unticking a group limits the item to the others; the public pages then show a badge or text naming the group (e.g. "Alleen senioren"). A `SessionOverride` is **one record per date**, not per slot: it applies to every slot of the selected groups on that date (all slots of a group on that day are affected). Validation: at least one selected group must have a slot on that date (otherwise "Op deze dag is er geen training voor de gekozen groep"). Because the slot is no longer chosen, the editor normally picks the date from a list of real upcoming training dates (§6b), and the groups default to everyone who trains that day. Historical corrections also offer a past-date picker (R38). The precedence rule (R4) resolves matching events per group: groups outside the event's audience retain their replacement; only a replacement with no remaining groups is hidden completely. |
+| R6 | Closures vs overrides and events | Order in the engine: slots → closures remove sessions → overrides apply to what remains. An override cannot sit on a date inside a closure for the same groups; the form says "Deze datum valt in een periode zonder training (<titel>). Voeg een activiteit toe in de kalender." **Calendar events are independent of closures** and may fall inside a break (yearly barbecue, a refresher training outside the season); no validation blocks them. The **restart date** is computed per group: the first slot occurrence after the closure's last day that is not cancelled by an override; one-off events never count. The banner names a group only when restart dates differ between groups. |
+| R7 | Scheduled jobs and backups | A small **`jobs` service** in both compose files, built from the same image as `cms` (same hardening: non-root, read-only, limits). Use the supervised Python `run_jobs` loop specified in §9c.3, not an additional scheduler dependency/service. Run message purge and `clearsessions` daily, `publish_scheduled` every 5 minutes, due contact-notification retries every minute (R27), and expired-login-attempt cleanup daily. Results are counts/error codes only, never message content. **Backups are out of scope**: the owner runs a PowerShell Core script on the Ubuntu host from host cron. Document database `fujiyama` (`--single-transaction` dump), fixed media volume `fuji-yama_media`, and restore steps. R49's destructive reset requires a backup warning; it is not a backup/restore feature. |
+| R8 | Privacy notice | A short **editable, static** Dutch notice under the contact form, prefilled with: "We gebruiken je gegevens enkel om je vraag te beantwoorden en bewaren ze maximaal 12 maanden." The complete text is a field on the Contact page, with an optional link. **No automatic generation or synchronisation with the retention setting** (R37); update the wording manually if that setting changes. No sixth page and no consent checkbox. The site sets no tracking or analytics cookies, so no cookie banner; only functional cookies (CSRF; admin session) exist. |
+| R9 | Public URLs and redirects | `/`, `/training/`, `/kalender/`, `/kalender/YYYY/MM/`, `/over-ons/`, `/contact/`, `/sitemap.xml`, `/robots.txt` (admin `/beheer/`). Paths without a trailing slash redirect automatically. **No legacy redirects** from the JouwWeb site (the old site is not kept; `/karate` is dropped, and the mock-up `.html` names were never public). The redirects module of Wagtail stays available to the administrator for future needs. This replaces the old-link sentences in §7 and §9.10. |
+| R10 | Hosting on JouwWeb | **Not feasible** (checked): JouwWeb/Webador is a closed drag-and-drop builder without server code, database, templates or API connections; custom HTML/embed (Pro plan) only allows third-party widgets, and there is no recurring-schedule logic, editor roles or 2FA. Hosting stays on the Docker/Ubuntu server. Go-live checklist item (M7, outside this plan's scope): check where the domain `fuji-yama-karate.be` is registered and where the `info@` mailbox lives (the JouwWeb Pro plan includes one mailbox; `www` currently CNAMEs to `website-rendering.jouwweb.nl`), so cancelling JouwWeb does not remove them. |
+| R11 | Sample content | **No sample-flag machinery**: no "voorbeeld" checkbox or badge, no "Toon voorbeelden" filter, no bulk "Verwijder alle voorbeelden", no dashboard warning, no "Dit is echte inhoud" tick. This replaces §9.9's flagging mechanics and the §8 M7 "no sample items left" check. Seeding is an explicit **full-reset** management command (`seed_content --confirm-reset=fujiyama`, R49), not a preserving/idempotent merge. It recreates club facts and mock-up texts (groups, slots, site settings, page content, trainers, FAQ); invented calendar events are added only with `--sample-events` (local/dev use). Seeded content is ordinary content that editors or administrators edit or delete. M7 remains a manual owner content review. The mock-up keeps its sample badge. |
+| R12 | "Volgende training" (home) | One line **per group**, e.g. "Senioren: woensdag 16/12, 19:30 – 21:00". A session already in progress stays highlighted as **"Nu training — tot 21:00"** until it ends, then the next session is shown (R29). Cancelled and closed dates are skipped; a changed time shows the new time with a note; a replacement shows its title (e.g. "Gordelexamen, zaterdag 23/01, 10:00", the winning event per R4), including while it is in progress. During a break the line reads "Hervatting op woensdag 6 januari" (restart date per R6). Groups with the same current or next training may be shown as one line. Computed by the shared schedule function. |
+| R13 | Accounts | Custom user model with the **e-mail address as login name**, created in M1 (cannot be changed later); Dutch labels. Roles: **Administrator** (Wagtail superuser) and **Redacteur** (group, no user or technical-settings permissions). **Any administrator can create other administrators and editors**; there is no public registration. 2FA is required for every administrator (via `wagtail-2fa`) and optional for editors. Everyone manages their own authenticator; only 2FA-verified administrators can reset other users' devices (R42). Enforce the required/optional policy with `WAGTAIL_2FA_REQUIRED=True` and `wagtail_2fa.middleware.VerifyUserPermissionsMiddleware`; editors do not receive the permission that makes 2FA mandatory. The package's default `False` does not enforce the required-administrator policy. Recommend at least two administrators so nobody is locked out; the documented break-glass `manage.py` procedure remains. |
+| R14 | Contact form | Custom `ContactMessage` model (name, e-mail, message, received at, status *Nieuw / Beantwoord*, notification metadata from R27) and a normal Django form on the Contact page; **not** Wagtail's form builder. Protection/limits are fixed in R48. Retention (default 12 months) is administrator-only; the daily job purges message and notification metadata together. Never log message content. *Berichten* has a badge counting **Nieuw**, dashboard panel, "Beantwoorden" mailto button, manual *Beantwoord* tick and notification overview. Opening a message does not mark it answered; no additional read-tracking state. E-mail uses SMTP environment variables, with the club contact address as recipient (R26). |
+| R15 | Drafts and revisions | **Pages** (Home, Training, Kalender, Over ons, Contact) have drafts, optional preview and revisions (R47). **Events, slots, closures, overrides, trainers and FAQ items** have revisions but no drafts or preview; events have a visibility checkbox. Use `RevisionMixin` and Dutch snippet admin. Models with group selections use `ClusterableModel` and `ParentalManyToManyField`, preserving groups in revisions. Restores must obey current validation, including R30 historical protection and valid related-object references; revisions never bypass those rules. Past events, closures and overrides remain editable (R31, R38). Deletion has normal confirmation, not deleted-record recovery; the explicit full reset erases revisions too (R49). |
+| R16 | CSP and headers | Public pages keep the strict CSP of `docker/security-headers.conf` (set by nginx). **No nonce**: JSON-LD (`application/ld+json`) is not executed, so it needs none (this replaces "nonce-based" in §7). The Wagtail userbar is **not** rendered on public pages. `/beheer/` gets its own nginx header block: a relaxed CSP as Wagtail's admin needs (tested, no third-party origins), `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` so the admin preview frame works. Django does not set the headers nginx sets; Django keeps secure-cookie settings. |
+| R17 | Throttling | `django-axes` 9.x for password logins: **five failures → 15-minute block per IP/canonical e-mail combination**, successful sign-in resets the counter, blocked attempts do not extend the block, and an administrator can unlock earlier (R39, implementation details in §9.3). Dutch lockout response, persisted database counters and server-side administrator-only reset. OTP keeps its own throttling. The nginx rate limit on the login URL remains a separate transport safeguard, not a replacement for the combination-based counter. Client IP handling: see R19. |
+| R18 | Caching | **No nginx micro-cache** at first (CSRF tokens and the time-relative "Volgende training" conflict with it). Static files are hashed (`ManifestStaticFilesStorage`) with long cache lifetimes. Add caching only if measurements (Lighthouse, load) require it, and then never for `/beheer/`, the contact page or logged-in users. |
+| R19 | Real client IP | Chain: visitor → nginx-proxy-manager (appends `X-Forwarded-For`) → `web` → gunicorn. Trust **only the actual nginx-proxy-manager alias/IP** through `set_real_ip_from`, never all private ranges. Use `real_ip_header X-Forwarded-For` and `real_ip_recursive on`; overwrite `X-Real-IP` and `X-Forwarded-For` with `$remote_addr`. Trust forwarded HTTPS only from that same proxy peer; otherwise use the actual HTTP scheme. Django/Axes reads only `X-Real-IP` (`AXES_IPWARE_META_PRECEDENCE_ORDER=("HTTP_X_REAL_IP",)`, install the pinned Axes `ipware` extra) and `SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https")`. `cms` joins `db` for SQL but binds HTTP only to its `internal` address and loopback (§9c.1), never its DB-network address or a published port. Test real visitor IP, forged headers, private-address visitors and blocked direct DB-network HTTP. Axes records the visitor IP; contact limiting uses nginx's per-IP state, without adding visitor IP to `ContactMessage`. |
+| R20 | Resources | Starting limits, to be measured with `docker stats`: `cms` 512 MB, gunicorn 2 workers; `web` 96 MB; `jobs` 192 MB; pids 256/64/128. HTTP healthcheck (`/healthz` view, no `manage.py` spawn). |
+| R21 | Images | JPEG, PNG or WebP, max **5 MiB**, width and height each at most 4000 px; per-use alt required or an explicit decorative choice. WebP renditions with JPEG fallback for JPEG originals and **PNG fallback for PNG/WebP originals**, preserving transparency. Use native responsive picture/rendition tags, explicit dimensions and lazy loading below the fold. Upload validation, reference safety and paired-photo fidelity: §9c.6. |
+| R22 | Pages and menu | Five singleton types: **Home is `Site.root_page`; Training, Kalender, Over ons and Contact are its four fixed children**, with no children beneath them. No extra pages or reorderable sections. Editors cannot create/move/delete/re-slug or unpublish them (R46); enforce direct/bulk and scheduled-expiry restrictions on the server, not only hidden controls. Standard Wagtail Edit/Publish permissions do not supply this protection. Keep fixed Dutch menu labels and public slugs; use page URLs for links. Calendar month URLs use `RoutablePageMixin`. |
+| R23 | Separate new site | `mockup/` is **never modified**. The new site lives in `cms/` (plus new `Dockerfile`, compose files and `docker/`); CSS, fonts, icons and seed photos are copied once into `cms/` (`cms/static/`, `cms/seed/`), so nothing reads `mockup/` at build or seed time. The old mock-up `Dockerfile`, `docker-compose.yml` and `docker/` are replaced in M1 (git history keeps them). The mock-up stays previewable with `python -m http.server`. |
+| R24 | Startup and misc | Migrations run in the `cms` entrypoint under a MariaDB `GET_LOCK`; `web` and `jobs` wait for `cms` to be healthy. The first administrator comes from environment variables and must change the password at first login. `TIME_ZONE = Europe/Brussels`, `USE_TZ = True`, `LANGUAGE_CODE = nl-be` with the Dutch Wagtail admin. |
+| R25 | Scope cuts | Not in phase 2: category filter and "show regular trainings" toggle on the calendar, screencasts per task (§6a: the Dutch editor guide with screenshots stays), a 7-column month grid, calendar exports/downloads/subscriptions (R35), multi-day activities (R40). |
+| R26 | Contact notification recipient | Contact-form notifications use the **club contact e-mail in site settings** as their recipient. Editors maintain that address once for the public contact details and notification delivery. There is no separate notification-recipient setting or hard-coded recipient. SMTP credentials and sender configuration remain administrator-controlled environment settings; changing the contact address does not change them. |
+| R27 | Notification failure and overview | **Commit the contact message before attempting SMTP.** Persist notification state on `ContactMessage`: `notification_status` (`disabled`, `pending`, `sent`, `failed`), attempt count, last-attempt time, next-attempt time, sent time and a sanitized last-error code. *Berichten* is the single overview for administrators and editors: show *E-mailmelding* as a column/filter, with these details on the message. *Nieuw / Beantwoord* is independent of delivery. SMTP disabled means *Uitgeschakeld*, no attempt and no automatic retry; the message is still saved. If SMTP fails, keep the saved message and visitor thank-you response, warn the administrator immediately, and schedule **three automatic retries, five minutes apart** (one initial attempt plus three retries). `jobs` processes due retries; persisted state survives restarts and prevents already-successful messages being resent. Exhaustion means *Verzenden mislukt*; an administrator can use *Probeer opnieuw* to start another bounded attempt cycle when SMTP is enabled. Use Django mail with `fail_silently=False`; handle expected SMTP/connection failures explicitly and treat a zero send count as failure. Never log content, addresses, credentials or raw SMTP error text. *Verstuurd* means accepted by the SMTP server, not guaranteed inbox delivery or reading. A database-save failure must show an error, not success. No extra service or separate notification inbox. |
+| R28 | Enabling SMTP | **Notify new submissions only; do not send historical messages when SMTP is enabled.** Messages received while SMTP was disabled remain in *Berichten* with `notification_status=disabled`; activation never converts them to pending notifications. No automatic backlog mailing or bulk historical-send feature. Notification state is assigned when a submission is accepted, based on whether SMTP is enabled then. Test that activation leaves historical messages untouched while new submissions trigger notifications. |
+| R29 | Training in progress | The home-page highlight prefers a **current session** over a future one, independently per group. With known effective start/end times, a session is current when `start <= now < end`, using `Europe/Brussels`; show **"Nu training — tot HH:MM"** (and retain the activity title for a replacement). At its exact end time it is no longer current, and the highlight selects the next non-cancelled session. Use effective times after overrides and R4 precedence, never the original times of a changed session. Closed and cancelled sessions cannot be current. Resolve this on each server-rendered request; no JavaScript or automatic browser refresh is required. Test before start, exact start, during, exact end, changed times and cancellation. |
+| R30 | Permanent hours changes and history | **Do not change historical weekly schedule data.** Provide one **"Wijzig vanaf datum"** action: the editor enters the new weekday/hours and effective date; the CMS sets the old slot's `active_until` to the previous day and creates a replacement with `active_from` equal to that date. Keep the old weekday/hours unchanged; inherit the group, unchanged fields and any existing end-of-validity date. The effective date must be today or later and cannot alter an already-started session on that date, using `Europe/Brussels`. Validate both resulting intervals, same-group overlaps and dependent future schedule constraints before committing; save both records in one transaction with revisions attributed to the editor. The old schedule remains in force until the chosen date. No manual two-record bookkeeping. All admin create/edit/delete/restore paths must preserve past weekly schedule occurrences; deleting an old slot or restoring old hours is not a bypass. Reject unsafe changes with a Dutch explanation, never silently modify historical data or dependent records. Test unchanged past occurrences, the effective-date boundary, future change, rejected backdating and rejected historical deletion/restoration. |
+| R31 | Past calendar corrections | **Past `CalendarEvent` records remain editable with revision history**, using the same form and fields as future events. Editors can deliberately correct mistakes; do not add a read-only rule just because the date has passed. Archive retention means no automatic expiry, not immutable event content. These edits do not modify stored historical recurring training hours, which remain protected by R30. Test saving a past event, creating a revision and leaving recurring slot data unchanged. |
+| R32 | Multi-month closures and summer break | A closure appears **once per overlapping visible month**, displaying the full, unclipped date range. Apply the normal visibility/window rules first; do not add headings outside the requested window. The club's summer break is usually **around 20 June to 10 September**, spanning four calendar months; these are approximate examples, not fixed annual dates. Editors enter one closure with the actual dates for each year, never one item per month. Test a June–September closure, a window starting during that closure and month/archive views. The former multi-day activity requirement is removed by R40. |
+| R33 | Cancelled calendar activities | Add a **"Geannuleerd" checkbox** to `CalendarEvent` (default off), separate from visibility. A cancelled real activity remains visible with an explicit **"Geannuleerd"** label in upcoming, month and archive views; use the existing description to explain the cancellation if needed. Unchecking the box restores its planned status with another revision. Under R4, a visible cancelled event still wins over a matching replacement for its covered groups: that replacement becomes cancelled, is skipped by the home-page current/next highlight and never revives the original training. Unreplaced regular trainings are unaffected. Test public cancellation labels, restoration, group-aware precedence and skipping cancelled replacements on the home page. |
+| R34 | Withdrawn decision | Superseded by R35; no implementation work. |
+| R35 | Calendar export feature removed | **The owner withdrew the entire calendar-feed feature**, not merely its advanced edge cases. No `.ics` endpoint, `icalendar` dependency, export/download/subscription UI, feed-identity or removal-tracking model, associated fields/migrations, scheduled work, tests or editor documentation. Earlier approval of internal tracking is also withdrawn. The calendar is available on the website only; month navigation, multi-month entries, revisions and public "Geannuleerd" labels remain. This supersedes the former export requirements throughout the plan, including R24 and R34. Do not implement or automatically defer this feature to a later milestone. |
+| R36 | Fixed sections, variable trainers | Preserve the mock-up's **fixed page sections and order**; expose text, photos and structured list items as labelled fields, not an unrestricted page builder. Already agreed dynamic schedule/calendar/contact components remain. Remove the unplanned Home trainers teaser. **The trainer count is variable**: editors can add, remove and reorder cards in the Over ons trainers section; do not require or cap it at the four seeded trainers. Reuse the mock-up's responsive `.team` grid for any list length. FAQ items also remain a managed list; this does not make page sections reorderable. Keep the three Home audience cards and five Dojo Kun rules as in the mock-up. Test adding/removing trainers without changing section order and verify the grid at 390/1440 px. |
+| R37 | Static privacy text | **Keep it simple: the privacy notice is fully editable static text on the Contact page.** Do not generate a core paragraph, insert retention placeholders or automatically rewrite it when settings change. The administrator-only retention setting still controls actual message deletion, independently of this text. Keeping the notice accurate is a manual content task; explain this in the Dutch editor guide. The existing default notice and optional link remain (R8). |
+| R38 | Past break and override corrections | **Editors may add, edit or remove past `ClosurePeriod` and `SessionOverride` records to correct mistakes**, just as they can correct past calendar activities. Do not reject a correction solely because its date has passed. The override date control must support historical dates and still validate actual stored training slots, group selection and closure conflicts (R5, R6); the upcoming-date list remains the default for normal changes. Edits and revision restores follow R15 and the same validation; deletion uses the normal confirmation, without an additional deleted-record recovery feature. Calendar entries are recomputed from the corrected records, never copied into events. **Historical recurring weekly hours remain protected** (R30). Test creating, editing and deleting past breaks/overrides, revision restoration including groups, and unchanged historical slot data. |
+| R39 | Password lockout policy | **Five incorrect password attempts trigger a 15-minute block for that IP/e-mail combination.** Successful sign-ins reset the counter; administrators can unlock an account earlier. Do not extend a block when someone retries during it. Use canonical account identity and one failure-record expiry per combination, irrespective of submitted e-mail casing or browser/user agent (§9.3). Persist counters in MariaDB; no new service. Return a clear Dutch lockout response and expose reset only to 2FA-verified administrators. OTP verification retains its separate native protection. |
+| R40 | Single-day activities | **The club has no multi-day activities.** `CalendarEvent` has one `date`, required start and optional same-date end (R43); no event end date, multi-day activity UI or recurrence machinery. This removes the former multi-day event requirements from R3/R32 and the milestones. **Training breaks are different:** `ClosurePeriod` retains start/end dates and multi-month presentation, including June–September summer breaks. Seed ordinary activities with one date; breaks are closures, not multi-day events. Verify an activity appears only in its date's month while a June–September closure appears in all four overlapping visible months. |
+| R41 | No-training entries have one source | **Remove "vakantie/geen training" from manual activity categories**, including the shared category dropdown for replacement activities. The remaining choices are *gordelexamen*, *open training*, *clubfeest* and *andere*. Periods without training are entered under **Training**, as `ClosurePeriod` or a cancelled `SessionOverride`, and appear automatically in the calendar. Preserve their derived public "geen training" labels; do not remove breaks from the calendar. Validate the four allowed manual categories on the server; do not silently convert an activity into a closure. Cancelling a real calendar activity still uses its "Geannuleerd" checkbox (R33). Test rejected no-training categories for events/replacements and preserved derived break/cancellation entries. |
+| R42 | Own authenticator management | **Editors may set up, rename or remove their own authenticator. Only 2FA-verified administrators may list/reset/remove other users' devices.** Use the account menu with Dutch labels and the package's owner-scoped enrolment/management views, adding server-side role/ownership guards where needed. Do not rely only on hidden buttons or a generic user-change permission. Initial own-device enrolment is allowed before verification; managing an already-configured authenticator requires the existing OTP verification. An editor who loses access asks an administrator for a reset. Removing an editor's last device makes their 2FA optional again; removing an administrator's last device must still force re-enrolment before admin content is accessible (R13). Test own management, denied cross-user URLs/actions, verified-administrator reset and mandatory administrator re-enrolment. |
+| R43 | Activity times | **Every calendar activity requires a start time; date-only activities are not allowed. End time is optional.** An entered end must be strictly later than the start on the same date; no overnight handling. Use date/time fields and Dutch errors, never strings. A missing end remains unknown, including when the event wins over a replacement; do not invent an end or display an in-progress/until claim. Test missing start, start-only acceptance, valid end and equal/earlier end rejection. |
+| R44 | Replacement hours | **A replacement keeps the normal hours on its date unless explicitly changed.** Both new start and end are required when changing hours; end must follow start on that date. Kind *changed time* always requires the pair. Kind *cancelled* needs neither. Default replacement hours are per affected slot, not guessed from another group/slot. Validate hidden/inapplicable fields rather than silently accepting stale values. |
+| R45 | Default venue propagation | **No silent updating of saved activities or one-off changes when the club default changes.** Save the announced/default location snapshot with those records; deliberate edits may change it. New records use the new default. Recurring slots using the default follow the current value; explicit slot locations remain unchanged. Preserve per-slot explicit locations when resolving an override that does not change venue (§9c.5). No historical site-settings versioning system. |
+| R46 | Core-page visibility | **Editors can publish changes but cannot unpublish any of the five core pages. Administrators can unpublish.** Protect direct and bulk actions, revision publication and scheduled expiry on the server. Do not remove editors' ordinary publish permission or add a custom approval workflow. |
+| R47 | Optional preview | **Preview is available and recommended, not mandatory before publication.** The guide can recommend *Voorbeeld → Publiceren*, but publishing without preview remains valid. No preview receipt, approval gate or additional publication state. Content snippets retain their existing no-preview workflow (R15). |
+| R48 | Contact guardrails | **Name maximum 120 characters; message maximum 5,000; required valid e-mail (maximum 254).** Strip surrounding whitespace and reject blank required fields. Require a signed server-issued form age of at least **2 seconds**, CSRF and an empty honeypot. Nginx contact POST rate **5r/m per IP**, `burst=5 nodelay`, HTTP 429; this is a leaky bucket with burst allowance, not a strict rolling five-request quota. GET remains available. Preserve input with explicit errors and prevent accidental duplicate submissions (§9c.7). Never turn anti-spam rejection into a thank-you response. |
+| R49 | Full reset when seeding | **Every explicit `seed_content` run clears all existing site data and recreates the initial content.** This replaces R11's idempotent/preserving semantics. Reset the dedicated site's application data, including pages/archive/schedule, settings, revisions, accounts/2FA/sessions/login attempts, contact messages/notification metadata and uploaded media/renditions; then recreate the initial administrator, roles and mock-up content. Keep schema/migration history, environment/configuration, source assets, backups and other shared-MariaDB databases untouched. Require `--confirm-reset=fujiyama`, a backup warning and stopped site services (§9c.8). Never seed/reset automatically at startup, migration, build or deploy. `--sample-events` only controls whether invented activities are added after the same full reset; it is not an additive import mode. |
+| R51 | Closure entries in continuing months | A closure's calendar entry always shows its **real start date** in the date block (e.g. "20 jun"), also in later months it overlaps (R32). In each visible month it overlaps, the entry sorts **first** (before dated entries of that month, closures ordered by start date, then title/ID) and its text line shows the full unclipped range ("20/06 – 10/09") and the restart date when known (R6). A closure that started before the first visible month appears under that month's heading in the same way. Test a June–September closure in each of the four months and a window starting mid-closure. |
+| R50 | Fixed training groups | **The club has exactly two training groups, Senioren (12+) and Junioren (6+), created by `seed_content`.** Editors can change only a group's age label, note and order; the group **name is read-only** in the admin, and there is no add or delete action (enforce on the server, including crafted POSTs and revision restores, not only hidden buttons). A third group or a renamed group is a developer change. "Voor wie?" controls, badges ("Alleen senioren", "Alleen junioren"), weekly tables and "volgende training" lines iterate the existing groups and must not hard-code the two names, but templates need no UI for adding groups. The Home audience cards stay three fixed cards whose group tags reference these groups. Test that group add, delete and rename are rejected and that label/note/order edits still work. |
+| R52 | Search indexing | **The site is always indexable, also on the `fuji-yama.dalion.eu` pre-go-live host.** No `noindex` header or meta tag on normal pages (R55's error pages are the only exception), no indexing switch and no host-dependent behaviour. `robots.txt` allows everything except `/beheer/` and points to `sitemap.xml` (absolute URLs from `SITE_URL`). Accepted trade-off: the staging host may be indexed before go-live; the owner handles that outside the code (e.g. Search Console removal). Add to the M7 go-live checklist: expect the staging host to have been indexed. Lighthouse SEO 100 is measured on the normal configuration. |
+| R54 | Production reset lock | `seed_content` additionally **refuses to run when `DJANGO_DEBUG=false`** (production) unless the operator sets `ALLOW_DESTRUCTIVE_RESET=yes` in the environment of that single temporary container (`docker compose run -e ...`). The variable is never defined in compose files, `.env`, `.env.local.example` or the image; the README says to set it only for a deliberate reset. It is an extra guard on top of R49's `--confirm-reset=fujiyama`, the backup warning and stopped services; local (`DJANGO_DEBUG=true`) runs need only the confirmation. The refusal message is plain English operator text without secrets, and the check runs before any output that could suggest deletion started. Test: production mode without the variable refuses and changes nothing; with both guards it proceeds. |
+| R55 | Error pages | **Dutch, in the site's look, for public pages:** 400, 403, 404, 429 and 500. Django-rendered errors (400, 403 incl. CSRF failure per §9c.7, 404, 500) extend the base template with the normal header, footer and menu, a short friendly Dutch text and a "Terug naar Home" link; the 429 pages (login lockout in §9.3, contact rate limit in §9c.7) keep their specified behaviour and use the same look. The 500 template must not depend on the database, site settings or context processors (static-safe markup with fixed Dutch club name and menu links). **nginx-level errors** (502/503/504 when `cms` is down or restarting, nginx-generated 429/413) serve **static self-contained HTML files** from the `web` image with the same look: they link the stylesheet and font through stable (unhashed) paths copied into the `web` image for this purpose, and use no inline styles or scripts (strict CSP). `/beheer/` keeps Wagtail's own error pages. Error responses carry no stack traces, settings or personal data, are not indexed (`noindex` on 4xx/5xx pages only; this does not conflict with R52), and never reuse the thank-you page for failures. Test: unknown URL → styled 404 with menu; forced 500 in a test; `cms` stopped → static 502/503 page; each page is accessible (skip link, `lang`, contrast). |
+| R56 | Phone labels | Each phone number in the club information has **one `name` field** (the full name or role, e.g. "Bart Van Kerkhove"), a number and an order. The Contact page shows the full name; the **footer derives its short label automatically as the first whitespace-separated word of that name** ("Bart: 0478 58 28 98"). No second "short name" field. `tel:` links are generated from the entered number (normalised to `+32…` form without changing the displayed text); validate the number as a Belgian or international phone number with a Dutch error message. Help text tells the editor that the footer shows only the first word of the name. Test the footer label for a two-word name, a one-word name and a hyphenated first name. |
+| R57 | Development tooling, no CI | **Dependencies:** `uv` with `pyproject.toml` and a committed, hashed `uv.lock` in `cms/`; the Dockerfile installs with `uv sync --frozen` (pinned `uv` version, no network lookups of unpinned versions at runtime). **Lint/format:** `ruff` (lint and format), configured in `pyproject.toml` to match `.editorconfig` (4 spaces, LF, UTF-8). **Tests:** `pytest` with `pytest-django` against MariaDB database `fujiyama_test` (§9c.1; no SQLite substitute); browser checks with Playwright for Python at 390 px and 1440 px; Lighthouse CLI run manually (no new Node dependency in the image). **No CI** (no GitHub Actions) in phase 2: all checks run locally, and the README lists the exact commands (install, lint, format check, tests, browser checks, image builds). The commands must exit non-zero on failure so a CI job can be added later without changes. |
+| R53 | Cutover from the mock-up | **The approved mock-up stays live on `fuji-yama.dalion.eu` until the CMS is accepted.** M1–M6 are developed and verified **locally only** (Rancher Desktop, `http://localhost:8080`, `docker-compose.local.yml`); the implementation agent never deploys to production and never replaces the live mock-up container. The first production deployment is a deliberate owner-run step after M6: create database/user `fujiyama` in the shared MariaDB, create `.env` on the server, replace the `fuji-yama-web` container with the CMS stack (same name and nginx-proxy-manager proxy host, now forwarding to `fuji-yama-web:80`), then M7 review and go-live follow. The README documents this cutover (including rollback: rebuild the mock-up image from the tag/commit of phase 1, so tag that commit, e.g. `phase-1-mockup`, before M1 replaces the files) and the production preflight (R1, §9c.1). Production-only checks (real client IP behind nginx-proxy-manager, production MariaDB capabilities, `TRUSTED_PROXY`) are therefore completed at that first deploy and reported as outstanding until then. |
+| R58 | Implementation workflow | **One milestone at a time, each on its own branch** (`m1-skeleton`, `m2-site-settings-pages`, `m3-training-engine`, `m4-training-home`, `m5-calendar`, `m6-hardening`, `m7-go-live-prep`), branched from the previous accepted state. Every milestone ends with a **stop**: the agent reports what was built, the checks that were run with their actual results, deviations from the plan and any outstanding manual items (e.g. production preflight, Lighthouse, editor usability), then **waits for the owner's explicit OK** before starting the next milestone. Commits are English, imperative and short (AGENTS.md). Nothing is merged into `main`, pushed to production or tagged without the owner's approval, except the `phase-1-mockup` tag required by R53, which is created before M1 changes any mock-up file. If the plan and the code or AGENTS.md disagree, or a gap appears, the agent stops and asks one question at a time, then records the answer in this plan. |
+
+R50–R58 are listed in the order they were decided, not numerically.
+
+## 9c. Implementation contracts (no further owner decisions)
+
+### 9c.1 Runtime, database and ingress
+
+- Pin the R1 release lines to exact patch versions and lock transitive dependencies. Use Python 3.13 slim, gunicorn,
+  `mysqlclient`, Wagtail 7.4/Django 5.2, `wagtail-2fa` 2.x and `django-axes[ipware]` 9.x; pin nginx and Mailpit images.
+  Do not name a top-level app `calendar`: it shadows Python's standard library. Use `club_calendar`.
+- Build-time `collectstatic` uses explicit build-only settings with no real database/secrets or bootstrap/reset.
+  Exclude environment files, `prompt-history.txt` at every depth, `.git`, local/generated media and `mockup/` from
+  Docker build context. Runtime production settings must not inherit dummy credentials or a SQLite fallback.
+- M1 preflight must verify production MariaDB is supported (10.5+), not assume the local 12.3.3 version. Require
+  InnoDB, database/connection `utf8mb4`, `utf8mb4_unicode_ci` (case/accent insensitive), strict SQL mode including
+  `STRICT_TRANS_TABLES` or `STRICT_ALL_TABLES`, and loaded named time-zone tables. Configure the Django MySQL backend
+  and read-committed isolation. Fail clearly on incompatible configuration; do not upgrade the shared server here.
+- Local tests use **`fujiyama_test`**, never `fujiyama`: set `DATABASES["default"]["TEST"]["NAME"]` explicitly and
+  document a local-only grant on `fujiyama_test.*` for the dedicated user (including create/drop of that test database,
+  not global privileges). Test MariaDB behaviour, not a silent SQLite substitute. Keep production grants site-only.
+- Keep `cms` and `jobs` non-root at a fixed UID/GID (10001). Create `/app/media` with that ownership in the image so
+  a new named volume is writable; validate write/read access before starting. Restored volumes must retain/repair
+  that ownership. Files/dirs must also be readable by non-root `web`; mount its media read-only.
+- `cms`'s internal-network-only alias is **`cms-http`**. Resolve that alias in its startup and bind gunicorn to that
+  internal IP and `127.0.0.1:8000`, **not `0.0.0.0`**. `web` uses `cms-http:8000`. The DB-network interface must not
+  listen for HTTP; test this from another DB-network container. No host CMS port and no CMS proxy-network membership.
+- Generate nginx runtime configuration under `/tmp` with only declared environment substitutions; PID and temp
+  paths also live under `/tmp`. Never try writing `/etc` on a read-only root FS. Non-root port 80 uses the declared
+  namespaced `ip_unprivileged_port_start=0` sysctl, not added capabilities.
+- Production `TRUSTED_PROXY` is the real nginx-proxy-manager Docker alias or exact address; document how to obtain it
+  from the `proxy` network. Fail on missing/unresolvable/unsafe values. A changed proxy IP requires nginx reload or
+  restart. Never trust whole RFC1918 ranges. Preserve Host; normalise IP and HTTPS headers at this one boundary (R19).
+  Local HTTP has no trusted upstream and ignores caller-supplied forwarding headers.
+- `/healthz` is an unauthenticated GET/HEAD application view: 200 only when the database is reachable; 503 otherwise,
+  with no credentials/configuration details. Its loopback HTTP probe sends the configured `SITE_URL` Host and never
+  follows redirects. Exempt **only** `healthz` from production SSL redirect (`SECURE_REDIRECT_EXEMPT`); do not add broad
+  host/HTTPS exceptions. `web` proxies this path. Production secure cookies/SSL redirect are disabled only in the
+  explicit localhost configuration.
+- `cms` runs migrations and non-destructive account bootstrap under `GET_LOCK("fujiyama:startup", 60)` on a dedicated
+  SQL connection held throughout. Require success, release in `finally`, and exit non-zero on timeout/error. MariaDB
+  DDL is not transactionally reversible: back up before migration; do not claim rollback safety. `web`/`jobs` wait
+  for CMS health. Only normal CMS startup performs that bootstrap; jobs/command mode executes its requested command
+  without implicit migration/account creation/gunicorn/reset. Bootstrap environment values must actually be passed
+  to CMS, not merely present in Compose's interpolation file. Reconcile the existing default Site's hostname/port
+  with `SITE_URL` at ordinary startup without changing page content/root; the hostname switch stays configuration-only.
+
+### 9c.2 Accounts and permissions
+
+- Define the custom e-mail user model before the first migration, with unique canonical e-mail and
+  `must_change_password`. Existing-account login lookup and Axes use the stored canonical identity; unsuccessful
+  unknown-account responses stay generic. Use Django password validators, with a minimum of 12 characters.
+  Wagtail's login POST field remains **`username`**, labelled *E-mailadres*: set `AXES_USERNAME_FORM_FIELD="username"`
+  and the canonical `AXES_USERNAME_CALLABLE` accordingly. The user model's `USERNAME_FIELD="email"` alone does not
+  rename Wagtail's form field. Test the actual login view and failed-authentication signal together.
+- Bootstrap requires initial administrator e-mail/password from the environment only when no administrator exists.
+  Never overwrite existing accounts at ordinary startup. Administrator-assigned temporary passwords require an own
+  password change; own changes/e-mail resets clear that flag. Password change precedes initial OTP enrolment/admin
+  content. Add the narrowly scoped forced-password-change exception to the verification middleware, avoiding a
+  redirect loop; no other-user action is allowed through this exception.
+  Without configured SMTP, password-reset URLs explain administrator-assisted reset and never pretend to send mail
+  through a dummy backend. With SMTP, retain generic account-identity responses, report expected delivery failures
+  securely and do not claim confirmed sending in the public response. Limit reset-mail POSTs separately at
+  5r/m/IP, burst 5, to prevent mailbox flooding; no new reset queue/service.
+- Use R13's required flag and permission-aware OTP middleware: superusers are mandatory; editors lack
+  `wagtailadmin.enable_2fa`. An optional editor with a confirmed device must still verify it. Preserve native OTP
+  throttling. Other-user device list/delete/reset requires a verified superuser even before their own enrolment;
+  resolve the actual device owner, do not trust posted `user_id`, and return normal 404/403 for invalid access.
+  QR/secret/account pages are `no-store`; QR generation is local. Guide screenshots use fake test devices only.
+  Scope forced-password/OTP enforcement to the admin routes: a partially authenticated staff session must not
+  block otherwise public pages or contact submission. Keep ownership/verified-administrator checks on every
+  sensitive action; the package's global middleware defaults are not the complete site policy.
+- Implement the R22 tree with singleton/type/parent restrictions: technical Wagtail root → Home → four leaf pages.
+  All public slugs/menu labels remain fixed. Editor Edit/Publish alone is insufficient: protect deletion, movement,
+  unpublication and expiry in permissions **and** direct/bulk action handlers. Do not grant page Add permission.
+  Publishing without preview is permitted. Test forged POSTs, not only hidden buttons.
+- Grant editors CRUD/revision access to schedule, activities, trainers and FAQ; list/status access to messages;
+  image management; and club-information settings. Training groups are the exception: editors may only edit a
+  group's age label, note and order, never add, delete or rename one (R50, enforced on crafted POSTs and restores).
+  Technical retention settings and users are administrator-only,
+  including crafted settings POSTs. Show *Instellingen → Contactgegevens* and own *Tweestapsverificatie* explicitly.
+- Keep Axes settings/reset from §9.3. Disable optional success/failure history logs
+  (`AXES_DISABLE_ACCESS_LOG=True`, `AXES_ENABLE_ACCESS_FAILURE_LOG=False`); retain necessary failure counters.
+  Daily cleanup deletes expired attempts only, never active blocks. No standalone Django admin endpoint.
+  Nginx additionally limits password-login POSTs at **30r/m/IP, burst 20 nodelay**, without limiting GET; return Dutch
+  429 responses. This transport cap does not replace or change R39's per-IP/e-mail password lockout.
+
+### 9c.3 Jobs and failure visibility
+
+- `run_jobs` is a supervised Python loop with a 60-second poll, not cron inside the web process. Due notifications
+  are checked each poll; scheduled publication every five minutes; purge, session cleanup and expired-attempt cleanup
+  once per Brussels day at 03:05, or immediately after startup when overdue. Use UTC instants for interval tracking.
+- Persist per-task last run/success and a sanitized failure code, not messages/addresses. Catch up once, not by
+  replaying every missed day. Prevent overlapping job instances with a database advisory lock; close stale database
+  connections between polls and reacquire after a connection loss. Keep the advisory-lock connection separate;
+  closing an ordinary task connection must not release the scheduler lock.
+- Bound notification processing per pass (five messages, SMTP timeout 10 seconds) so an outage cannot indefinitely
+  block publication/purge. R27 retry timestamps are five minutes apart; actual execution is the first available
+  poll after due time. Never invent guaranteed delivery timing during outages.
+- A `/tmp` loop heartbeat with a sanitized local task-state mirror drives a **stdlib-only** jobs healthcheck; the
+  dashboard uses persisted database task state. Do not import Django for each health probe. A heartbeat
+  older than three minutes or a failed maintenance task is unhealthy; individual SMTP failures remain visible on
+  their messages, rather than pretending they were sent. Unexpected failures exit non-zero for Compose restart;
+  expected delivery failures keep the loop running with their recorded retry state.
+  Bound maintenance execution and use a watchdog that exits on a stalled loop: Compose marking a container unhealthy
+  does **not** itself restart it. Emit only task results/counts, suppressing native command output containing titles.
+- Retention is a positive integer number of calendar months (default 12), not 365 days. Compute UTC anniversaries
+  from `received_at`, clamping to the target month's last day; delete expired messages and all metadata on the daily
+  run. Reject unrepresentable retention values. Purge selects IDs/timestamps, not message bodies, and logs counts only.
+  Updating the static privacy notice remains a manual content task (R37).
+
+### 9c.4 Schedule and calendar result contract
+
+- `sessions_between(from_date, to_date)` takes inclusive `date` bounds, rejects inverted bounds, and returns frozen
+  dataclasses: `ScheduleWindow(sessions: tuple[ResolvedSession, ...], closures: tuple[ClosureSummary, ...])`.
+  No string dates, undocumented ORM-object return shape, or duplicate resolver in templates/views.
+- `ResolvedSession` fields: `slot_id`, `group_id`, `date`, `original_start`, `original_end`, effective `start`, nullable
+  `end`, `location` (typed venue snapshot), `status` (`normal`, `cancelled`, `changed`, `replaced`), `title`, nullable
+  `category`, `note`, nullable `override_id`/`winning_event_id`, `show_on_calendar`, and `calendar_source`
+  (`none`, `override`, `event`). Dates/times remain `date`/`time` values. Keep cancelled occurrences for derived
+  calendar entries; current/next consumers exclude them. `ClosureSummary` fields: `id`, `start_date`, `end_date`,
+  `group_ids` (tuple), `title`, `public_message`, `show_on_calendar`. Include full overlapping ranges even when they
+  remove every occurrence. Closed occurrences do not return as normal sessions.
+- Resolve visible matching events per group after replacements. Preserve an unknown winning-event end as `None`;
+  after its start, it is not considered current or future, and never falls back to the original training. At the
+  exact start it may be the next item, without an in-progress/end-time claim. R29 current detection requires known
+  effective end, compares UTC instants, and uses one captured request time.
+- Shared next/restart selectors call the same resolver. Search candidate dates using stored slot validity and jump
+  over blocking closure ranges, rather than scanning forever or imposing an arbitrary six-week cutoff. Restart is
+  the first surviving slot after the active closure's end: skip overlapping/later closures and cancellations;
+  changed/replaced non-cancelled slots count, independent events do not. With no surviving future slot, show
+  **"Nog geen volgende training bekend."** and a dashboard warning, never a guessed restart date.
+- Recurring/date-specific times use `ZoneInfo("Europe/Brussels")`. Validate nonexistent DST local times, including
+  occurrences within a recurring slot's validity. Ambiguous autumn times use the first occurrence (`fold=0`);
+  comparisons are UTC, not naive wall-clock comparisons. Normal evening hours must stay unchanged across DST.
+- Build calendar entries only from visible events, overlapping visible closures and resolved visible overrides.
+  Never show ordinary sessions. Coalesce identical override presentations across groups; retain separate differing
+  times/locations. A winning event suppresses only its covered replacement groups. Closures appear once per
+  intersecting displayed month with their full range (R51: first in each month, real start date shown). Stable sort
+  for the rest: date, start, title, source type/ID. Do not deduplicate distinct independent activities.
+- `?maanden` defaults to 1 (through the end of next month), accepts integers 1–12, and increases by one. Invalid
+  supplied values get a Dutch HTTP 400 error/link to the normal calendar, not silent clamping. Month routes validate
+  year/month (invalid dates: 404); valid empty months render normally. The selector covers earliest visible item
+  month (or current month if none) through current month + 12; include a directly requested valid selected month
+  when outside that range. Month arithmetic must handle December/year boundaries without string comparisons.
+
+### 9c.5 Validation, references and saved venues
+
+- Enforce one override **globally per date** with a database uniqueness constraint. Its one kind applies to every
+  slot of its selected groups on that date. A second record, even for disjoint groups, must point the editor to the
+  existing record; do not silently merge or add per-slot targeting. Default selected groups are those training on
+  the selected date. Require at least one eligible selected group.
+- New/changed slots require valid weekday, same-date start/end and inclusive validity bounds, defaulting a new
+  slot's start of validity to today. Seeded baseline slots also start on the reset date: do not invent historical
+  weekly hours. Overlap means intersecting validity ranges with an actual same-weekday occurrence and intersecting
+  time intervals for the same group; adjacent times are allowed.
+- Validate all schedule/activity mutations and revision restores through shared server-side rules in a transaction,
+  serialized by locking the site's existing `Site` row. Reject closure/override group conflicts, changes that remove
+  previously affected groups' future override dates, and multiple visible matching events for one replacement/group.
+  Independent events may share time/audience when they do not create an ambiguous replacement winner.
+  Explain the conflicting date/item in Dutch; never repair it by silently deleting/modifying dependent records.
+- Historical recurring group/day/hours/validity/explicit-location data cannot be edited away through CRUD or restore.
+  Effective-dated changes preserve prior occurrences and are atomic. Future unneeded slots can be deleted only when
+  no history/dependency is lost. Groups cannot be added, renamed or deleted through the admin (R50); their age
+  label, note and order are shared content, not a new historical-settings system. Restores with missing references
+  fail explicitly.
+- `CalendarEvent` stores its announced venue/address/map URL, prefilled from club settings. An override stores its
+  explicitly changed venue when supplied and the club-default snapshot taken at creation. With no explicit override
+  venue, use the applicable slot's saved explicit location, otherwise that snapshot. Thus different slot locations
+  stay different and changing the club default cannot rewrite the one-off. Deliberate venue edits are allowed.
+  Ordinary recurring slots with no explicit location use the current club default (R45).
+
+### 9c.6 Complete fixed content and images
+
+| Content | Required structure |
+|---------|--------------------|
+| Common pages | Wagtail title/SEO fields; hero kicker/title/intro; Japanese accent plus Dutch tooltip. Plain short text uses escaped text fields; body prose uses restricted rich text (bold, lists, internal links), not arbitrary HTML. |
+| Home | Hero heading split into plain before/emphasised/after text to preserve the existing `<em>` without HTML input; two CTA labels/internal targets; three hero facts; audience heading/intro and exactly three cards with image, per-use alt, title/body/link. Group/age tags reference training data. Hours heading; trial heading/text/CTA and existing three-lesson presentation; location heading/photo. Address/hours remain shared/computed. Keep both existing Japanese accents. |
+| Training | Hero fields; trial kicker/title/text/CTA; FAQ heading. The schedule, group notes, closure banner and deviations are computed; location/FAQ use their shared models. |
+| Kalender | Hero fields only; navigation, dates, headings and lists are computed. |
+| Over ons | Trainer-section kicker/heading/intro; karate-history kicker/heading/body; Dojo Kun kicker/heading/intro and exactly five Japanese/romanisation/Dutch triples; club-history kicker/heading/body/photo. Trainer records have name, role, bio, order and one photo with per-use alt, matching the actual mock-up cards. A photo containing two people is still one image; do not invent a second-photo widget or fixed trainer count. |
+| Contact | Hero fields; form heading, thank-you text, editable privacy text/optional internal link; contact/location headings. Form field labels/errors are Dutch application UI, not a form builder. |
+| Club information | Club name, contact e-mail, ordered phone numbers (one name field, number, order; footer shows the name's first word, R56), structured default venue/address/map link, Facebook URL, shared trial-button target with two labels (header button and sticky mobile button), footer text, copyright start year, default share image, and the belt and Osu! tooltip texts (§9c.10). Technical message retention is separately administrator-restricted. |
+
+- Keep current fixed section ordering/IDs/classes and menu labels. CTA/link choosers offer existing pages/known
+  anchors; outgoing links remain the approved map/Facebook links and appropriate mailto/tel links, not arbitrary
+  embeds or third-party assets. Optional privacy link creates no extra page. Variable trainer/FAQ lists use stable
+  order then ID, and an empty list does not leave a broken grid.
+- Validate real JPEG/PNG/WebP bytes, size and dimensions before expensive decoding; reject corrupt/decompression-bomb
+  uploads. Use alt per displayed use, not image filename/title; informative portraits need descriptions. Decorative
+  images get explicit empty alt. Preserve transparency and crop/focal points; never stretch or silently flatten PNGs.
+  Use Wagtail's picture/rendition support with actual dimensions, responsive widths/sizes and no below-fold eager load.
+- Prevent deleting images referenced by live/draft content through native reference checks and server guards.
+  Revision restoration must report missing image/group references rather than silently substitute or erase fields.
+  No deleted-media recovery feature. Seed uses a manifest of copied source assets, never runtime reads of `mockup/`.
+
+### 9c.7 Contact submission and browser/security behaviour
+
+- Normal HTML POST works without JS. Issue a signed timestamp/random form nonce with a one-hour lifetime (no personal
+  data inside it); use that nonce as a unique submission key on the message. Duplicate POSTs return the existing
+  accepted receipt without a second record/notification. A replay with different data is an explicit error.
+  Successful HTML POST uses Post/Redirect/Get; refresh must not resubmit. JS may enhance this same server contract,
+  never display the mock-up's fake success.
+- All validation/honeypot/too-fast/expired-token failures preserve escaped input and show actionable Dutch errors.
+  Missing/invalid CSRF is 403, not success. The contact nginx location allows a **128 KiB** request body (including
+  worst-case UTF-8 form encoding for 5,000 characters), POST-only `5r/m`/burst 5 limiting and HTTP 429.
+  Route rate-limit rejection internally to a **non-saving** Django error-rendering branch so input is preserved;
+  overwrite its private rate-limit marker on normal requests, preventing forged caller headers. GET is not limited.
+  Limits count server-side Unicode code points; client UTF-16 `maxlength` must not reject valid emoji text sooner.
+  Renew invalid/expired nonces while preserving the human fields; keep a still-valid too-fast nonce so waiting fixes
+  the error. Do not preserve a filled honeypot. The contact CSRF failure view also retains escaped human input and
+  provides a fresh token, without echoing any admin password/OTP fields.
+- Commit the message first. Claim each initial/retry attempt transactionally with a short persisted lease, increment
+  count before SMTP, then send outside the transaction. CMS and jobs cannot dispatch the same active claim together.
+  Expired interrupted claims recover within the bounded retry cycle; already `sent` messages never dispatch again.
+  Record expected failures without raw SMTP text. A crash after SMTP acceptance but before committing `sent` can
+  produce a duplicate notification: SMTP cannot guarantee exactly-once delivery. Do not invent an extra queue/service.
+  Keep a cumulative attempt count and a current-cycle counter; manual retry resets only the latter, with at most four
+  dispatches per cycle (one initial plus three retries). Expired-lease recovery also consumes the bounded cycle.
+- Absent `SMTP_HOST` means disabled at acceptance; a present host with incomplete/invalid configuration is an error.
+  Configure host/port/TLS or SSL/sender/optional credentials and timeout through the environment, with Mailpit locally.
+  No separate recipient; R26 applies. Notification acceptance is not proof of delivery. Administrator manual retry
+  is a CSRF-protected action on a failed message with SMTP enabled, not bulk historical mailing.
+- Default mobile navigation is usable without JS. Hide/collapse it only after menu handlers initialise successfully;
+  retain keyboard/focus/ARIA and tooltip behaviour. Form enhancement keeps input on network/server failure.
+- Public CSP stays strict. Admin initial policy: `default-src 'self'; script-src 'self' 'unsafe-inline';
+  style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self';
+  frame-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'`.
+  No third-party origin or speculative `unsafe-eval`; test actual Wagtail/OTP/upload/preview behaviour.
+  Public framing stays blocked; admin preview responses allow same-origin framing. Apply headers once at nginx.
+- JSON-LD is a non-executed `application/ld+json` block, but still serialize safely: escape `<`, `>` and `&` as Unicode
+  escapes, including user-entered `</script>`, before inserting JSON. Never mark raw content safe. Omit unknown event
+  end dates/times; cancelled events use schema.org cancellation status. Test markup and CSP in a browser.
+- Logging excludes bodies, query/reset tokens, OTP secrets, e-mail/IP/usernames and raw SMTP errors across Django,
+  Axes, nginx and jobs. Keep error codes/counts and standard user-visible failures; do not hide errors with broad
+  catches. Do not include live secrets in screenshots or real visitor data in tests.
+
+### 9c.8 Explicit reset/seed maintenance
+
+- `seed_content --confirm-reset=fujiyama [--sample-events]` is a **destructive operator command**, never an editor UI
+  action or automatic startup hook. Confirmation must match the actual dedicated database (isolated test name in
+  tests); no empty/wildcard target. Warn that all accounts, messages, history and uploaded media will be lost.
+  In production mode (`DJANGO_DEBUG=false`) the extra `ALLOW_DESTRUCTIVE_RESET=yes` guard of R54 is also required.
+- Document maintenance: back up, stop `web`, `cms` and `jobs`, then run one temporary CMS container with `--no-deps`
+  and the normal database/media mounts. Preflight migrations, bootstrap credentials, copied seed assets, dedicated
+  schema and writable managed-media mount **before** clearing anything. Acquire the startup advisory lock for the
+  reset. Do not stop/delete the shared MariaDB or touch other databases, volumes, environment files or backups.
+- Use Django's database-aware `flush` for application data, retaining schema/migration records. **Flush alone is not
+  a fresh Wagtail install**: post-migrate recreates permissions but does not replay Wagtail's initial-data migrations.
+  Refuse unexpected unmanaged tables in the dedicated schema rather than pretending they were cleared.
+  Explicitly recreate the technical Page/Collection roots, roles, administrator, five custom pages, `Site` rooted at
+  Home (hostname/port from `SITE_URL`), settings and seed records. Save/publish initial page revisions and rebuild the
+  reference index. Create the unpublished tree before filling cross-page links; publish only completed seed content.
+  No leftover generic welcome page or duplicate default Site.
+- Clear all managed uploaded media/renditions, including orphaned files, by enumerating confined objects beneath the
+  verified `fuji-yama_media` mount. Reject symlinks/path escapes/unexpected mounts; delete files and empty child
+  directories, never the mount root, repository, parent directories or source/static seed assets.
+- Initial administrator is recreated from environment credentials with forced password change and mandatory OTP;
+  editors are not magically recovered. Initial recurring slots start today. Sample activities use one date, required
+  start, optional valid end, and dates relative to the reset day; add none unless `--sample-events` is present.
+- Reset of SQL plus files is **not atomic** on MariaDB. On failure, exit non-zero, report a sanitized stage/error and
+  leave services stopped for repair/rerun or the owner's restore. Never claim a failed reset succeeded; backup is
+  external. Restart services only after successful seeding and normal health checks.
+- Tests on `fujiyama_test` must create edits, deletions, history, messages, another account/device and uploaded/orphan
+  media, rerun with confirmation, and assert removal plus exact baseline recreation. Also test absent/wrong confirmation,
+  asset/credential preflight before deletion, default vs sample reset, and no reset during ordinary startup/deploy.
+
+### 9c.9 Evidence and acceptance
+
+Technical choices are feasible with the selected stack; they require the stated project-specific guards, not an
+assumption that Wagtail defaults implement every policy. Verified references:
+[Django database support](https://docs.djangoproject.com/en/5.2/ref/databases/),
+[flush implementation](https://raw.githubusercontent.com/django/django/stable/5.2.x/django/core/management/commands/flush.py),
+[Wagtail initial data](https://raw.githubusercontent.com/wagtail/wagtail/v7.4/wagtail/migrations/0002_initial_data.py),
+[Wagtail login form](https://raw.githubusercontent.com/wagtail/wagtail/v7.4/wagtail/admin/forms/auth.py),
+[2FA requirements](https://github.com/labd/wagtail-2fa/blob/master/pyproject.toml),
+[2FA middleware](https://github.com/labd/wagtail-2fa/blob/master/src/wagtail_2fa/middleware.py),
+[2FA device views](https://github.com/labd/wagtail-2fa/blob/master/src/wagtail_2fa/views.py),
+[Axes 9 settings](https://github.com/jazzband/django-axes/blob/9.0.0/axes/conf.py),
+[nginx trusted IP](https://nginx.org/en/docs/http/ngx_http_realip_module.html) and
+[nginx rate limits](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html).
+M1 locks exact releases and verifies these contracts against those versions.
+
+Acceptance must cover R43–R58 in addition to the existing milestone cases: R50 fixed groups, R51 closure entries, R54
+reset lock, R55 error pages and R56 phone labels, plus event start/end validation, replacement
+inheritance, no silent venue rewriting, unpublish/expiry guards, publish without preview, precise form limits/rate
+behaviour and a destructive reset only in the isolated test environment. Also cover closed-only result windows,
+overlapping closures/restart without future slots, ambiguous replacement conflicts, missing-reference restores,
+health/DB-network isolation, jobs failure/restart, no-JS navigation/submission and safely escaped JSON-LD.
+Check Unicode form-length boundaries and a partially authenticated staff session visiting public pages.
+Build both images, exercise local Compose/Mailpit, and run the scoped Django/MariaDB and browser checks before M6.
+Lighthouse scores, production proxy tests, editor usability and owner content approval are measured/manual outcomes;
+record actual results or outstanding prerequisites, never claim them from document review alone.
+
+### 9c.10 Analyst clarifications (small defaults, no owner decision needed)
+
+These close small gaps found in the final review. They follow the mock-up and existing decisions; the owner may still
+veto them at a milestone review.
+
+- **Local `web` network:** Docker cannot publish a host port from a container attached only to an `internal: true`
+  network. In `docker-compose.local.yml`, `web` therefore also joins a normal bridge network (e.g. `edge`) so that
+  `127.0.0.1:8080:80` works; `cms` stays on `internal` and the DB network only. Production `web` reaches the internet
+  through `proxy`, so its draft is unaffected.
+- **Request body limits at nginx:** default `client_max_body_size 1m`; the contact location uses 128 KiB (§9c.7); the
+  `/beheer/` location allows **8m** so a 5 MiB image (R21) plus multipart overhead uploads. Gunicorn timeouts allow a
+  5 MiB upload plus rendition generation on first view.
+- **Root-level files:** nginx serves `/favicon.ico` and `/site.webmanifest` from the collected static files (copied from
+  the mock-up into `cms/static`); `<link>` tags use hashed `/static/` paths where possible. `robots.txt` and
+  `sitemap.xml` are proxied to Django (R52).
+- **Sticky mobile button:** the mock-up has a separate sticky call-to-action ("Gratis proefles aanvragen") next to the
+  header button ("Gratis proefles"). Club information therefore holds **two labels** (header button, sticky button)
+  and **one shared target** (§9c.6, R22). Both are editor-editable.
+- **Copyright line:** `© 2024 – <current year> <club name>`; the start year is a site-settings field (default 2024)
+  and the end year is the current year at render time. The Osu! tooltip text and the belt-stripe tooltip text are
+  site-settings fields prefilled from the mock-up (§9c.6).
+- **Social/SEO metadata:** each page's `og:title`/`og:description`/`<meta name="description">` come from Wagtail's
+  title and search-description fields (prefilled from the mock-up); one **default share image** (`og-image.jpg`) is a
+  club-information image field used for `og:image` on every page, with alt/size taken from the image.
+  Canonical URLs: `/kalender/?maanden=N` canonicalises to `/kalender/`; month pages `/kalender/YYYY/MM/` are indexable
+  but not listed in `sitemap.xml`, which lists the five core pages only.
+- **Local database bootstrap:** the README contains the SQL to create database/user `fujiyama` and `fujiyama_test`
+  with a placeholder instead of a password (§9c.1), and the commands to start Rancher Desktop services in order.
+
+## 10. Notes
+
+- `AGENTS.md` was rewritten for this project (it previously described the unrelated MovieDB project).
+- The editor is non-technical (§6a); this is a hard requirement for every admin screen and is also in `AGENTS.md`.
