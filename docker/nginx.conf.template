@@ -140,9 +140,13 @@ http {
       include /etc/nginx/proxy-cms.conf;
     }
 
-    # The contact page: POST-only limiting, 128 KiB body (plan §9c.7). GET is never limited.
+    # The contact page: POST-only limiting, 128 KiB body (plan §9c.7). GET is never limited. The limit runs in dry-run
+    # mode: nginx only reports the verdict ($limit_req_status, passed on as X-Limit-Req-Status) and Django answers
+    # with a 429 form page that keeps the visitor's message (R48).
     location = /contact/ {
       limit_req zone=contact burst=5 nodelay;
+      limit_req_dry_run on;
+      client_max_body_size 128k;
       include /etc/nginx/security-headers.conf;
       include /etc/nginx/proxy-cms.conf;
     }
