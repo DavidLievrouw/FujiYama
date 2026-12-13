@@ -1,0 +1,30 @@
+{% extends "wagtailadmin/base.html" %}
+{% load wagtailadmin_tags %}
+
+{% block titletag %}Wijzig vanaf datum{% endblock %}
+
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title="Wijzig vanaf datum" subtitle=slot icon="time" %}
+
+  <div class="nice-padding">
+    <p>
+      Wil je het trainingsuur <strong>{{ slot }}</strong> blijvend aanpassen? Kies hieronder vanaf welke dag het
+      nieuwe uur geldt. Tot de dag ervoor blijft het huidige uur gelden, zodat het verleden niet verandert.
+    </p>
+    <form action="" method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="help-block help-critical">{{ form.non_field_errors }}</div>
+      {% endif %}
+      <ul class="fields">
+        {% for field in form %}
+          {% include "wagtailadmin/shared/field.html" with field=field %}
+        {% endfor %}
+      </ul>
+      <div class="w-mt-8">
+        <button type="submit" class="button">Wijzig vanaf deze datum</button>
+        <a href="{{ index_url }}" class="button button-secondary">Annuleren</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

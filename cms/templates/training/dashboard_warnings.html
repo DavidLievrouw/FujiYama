@@ -1,0 +1,15 @@
+{% if warnings %}
+  <section class="w-panel" aria-labelledby="training-warnings-heading">
+    <div class="w-panel__header">
+      <h2 class="w-panel__heading" id="training-warnings-heading">Training: let op</h2>
+    </div>
+    <div class="w-panel__content">
+      <ul>
+        {% for warning in warnings %}
+          <li>{{ warning }}</li>
+        {% endfor %}
+      </ul>
+      <p><a href="{{ slots_url }}">Naar de trainingsuren</a></p>
+    </div>
+  </section>
+{% endif %}
