@@ -492,6 +492,9 @@ Placement of the later decisions (R50–R58) in the milestones; each milestone f
 the Home page, Redacteur group and the two training groups (idempotent); the jobs service only runs the session and
 login-attempt cleanup so far (message purge and notification retries arrive with M2–M6); nginx 429 pages are inline
 Dutch HTML until M6; the "Aanmelding deblokkeren" admin view (§9.3) and the contact-form 429 routing are not in M1.
+Reusing the temporary password as the new password does not clear the forced-change flag. Verified locally in M1:
+healthchecks, headers, forged-header lockout, media/static caching, read-only containers, gunicorn unreachable from the
+database network. Implementation pitfalls found in M1 are recorded in `AGENTS.md` ("Lessons learned").
 
 ## 9. Original owner questions (answered)
 

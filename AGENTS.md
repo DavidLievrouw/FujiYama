@@ -127,3 +127,26 @@
 - Header, footer and menu are repeated in each mock-up page: change all five files together (a CMS removes this).
 - Before finishing a task: run the relevant checks (build/tests/Lighthouse if applicable), inspect the final diff, and
   ensure no secrets, generated artifacts or unrelated changes are included.
+
+## Lessons learned (phase 2)
+
+Verified pitfalls; check them before debugging from scratch. Add new ones at the end of each milestone.
+
+- **Environment:** `python` is not on PATH on the dev machine; use `uv run` in `cms/`. Tests run on the host against
+  MariaDB `127.0.0.1:3306` with `fujiyama.settings.test`, which loads the repo-root `.env.local` via `setdefault`: do not
+  export conflicting `DB_*`, `DJANGO_SETTINGS_MODULE` or `SITE_URL` variables in the shell. Management commands that
+  need no database env (e.g. `makemigrations --check`) take `--settings=fujiyama.settings.test`.
+- **Wagtail 7.4:** `wagtail.documents` must be installed or the admin templates fail (the menu item is hidden instead).
+  `django_otp.middleware.OTPMiddleware` must follow `AuthenticationMiddleware`, otherwise `request.user.is_verified` is
+  missing and the 2FA menu hook crashes. `PermissionDenied` inside admin views becomes a 302 to `/beheer/` with a
+  message, not a 403: assert that in tests. Account-form fields are prefixed (`password-old_password`) and all panels are
+  bound (first/last name required): build test posts by scraping the form (`account_form_data` in `conftest.py`).
+- **Migrations:** `HomePage` must not share `0001` with the custom `User` (circular dependency with `wagtailcore`).
+- **Axes:** use a constant user agent and the canonical e-mail as identity; trust only `X-Real-IP` set by our own nginx.
+- **Docker:** a new named volume copies the ownership of whichever image mounts it first, so every image mounting
+  `/media` must have it owned by UID 10001. Shell scripts may be checked out with CRLF: the Dockerfile strips `\r`.
+  A regex with `{n}` inside an nginx `map` must be quoted. `mysqlclient` needs `libmariadb-dev` + `pkg-config` to build
+  and `libmariadb3` at runtime. The `web` healthcheck uses the loopback-only `/_web_ok`; the application check is the
+  proxied `/healthz`.
+- **Verification habit:** after any nginx or compose change, rebuild and run the stack, then check status codes, headers
+  (public vs admin), forged `X-Forwarded-For`/`X-Real-IP`, and that gunicorn is unreachable from the database network.
