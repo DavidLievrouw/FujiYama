@@ -1,39 +1,17 @@
-# Version control
-.git
-.gitignore
-.gitattributes
+# Allow-list: only the application and the nginx configuration enter the build context.
+*
+!cms/
+!docker/
 
-# IDE / editor
-.vs
-.idea
-.vscode
-*.user
-*.suo
-
-# Build outputs (all projects)
-**/bin
-**/obj
-
-# Test results & coverage
-**/TestResults
-**/*.trx
-**/coverage
-**/coverlet.runsettings
-
-# Benchmarks
-**/BenchmarkDotNet.Artifacts
-
-# Docker files (not needed inside the image)
-Dockerfile
-dockerfile
-*.dockerignore
-
-# Documentation
-*.md
-docs
-
-# Logs
-*.log
-
-# Development
-appsettings.Development.json
+# Never in an image, at any depth
+**/.env
+**/.env.*
+**/prompt-history.txt
+cms/.venv
+cms/staticfiles
+cms/media
+cms/.test-media
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache

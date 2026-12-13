@@ -487,6 +487,12 @@ Placement of the later decisions (R50–R58) in the milestones; each milestone f
   rollback steps (R53).
 - **M7:** first production deployment, staging-indexing note (R52, R53).
 
+**Status:** M1 implemented on branch `m1-skeleton` (not merged), awaiting the owner's OK. Deviations and deferrals:
+`wagtail.documents` is installed because Wagtail 7.4's admin requires it (menu item hidden); startup also creates
+the Home page, Redacteur group and the two training groups (idempotent); the jobs service only runs the session and
+login-attempt cleanup so far (message purge and notification retries arrive with M2–M6); nginx 429 pages are inline
+Dutch HTML until M6; the "Aanmelding deblokkeren" admin view (§9.3) and the contact-form 429 routing are not in M1.
+
 ## 9. Original owner questions (answered)
 
 1. **CMS:** ~~Wagtail or Umbraco?~~ **Answered: Wagtail**, provided it deploys with Docker on an Ubuntu host. It does:

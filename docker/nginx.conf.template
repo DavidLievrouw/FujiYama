@@ -1,0 +1,155 @@
+# Generated at start-up into /tmp/nginx/nginx.conf (read-only root file system); only ${RESOLVER} is substituted.
+worker_processes 1;
+pid /tmp/nginx/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+  worker_connections 512;
+}
+
+http {
+  include /etc/nginx/mime.types;
+  default_type application/octet-stream;
+  server_tokens off;
+  sendfile on;
+
+  client_body_temp_path /tmp/nginx/body;
+  proxy_temp_path /tmp/nginx/proxy;
+  fastcgi_temp_path /tmp/nginx/fastcgi;
+  uwsgi_temp_path /tmp/nginx/uwsgi;
+  scgi_temp_path /tmp/nginx/scgi;
+
+  resolver ${RESOLVER} valid=10s ipv6=off;
+
+  # Client address behind the trusted proxy only (R19). Empty when TRUSTED_PROXY is not set (local HTTP).
+  include /tmp/nginx/real-ip.conf;
+
+  map $realip_remote_addr $trusted_peer {
+    default 0;
+    include /tmp/nginx/trusted-peers.conf;
+  }
+  # Forwarded HTTPS is believed only from the trusted proxy peer; otherwise the real scheme applies.
+  map "$trusted_peer:$http_x_forwarded_proto" $forwarded_proto {
+    "1:https" https;
+    default $scheme;
+  }
+
+  # Access log: area and status only. No address, query string, token-bearing path or user agent (privacy).
+  map $uri $log_area {
+    default page;
+    ~^/static/ skip;
+    ~^/media/ skip;
+    ~^/healthz skip;
+    ~^/beheer/ admin;
+  }
+  map $log_area $loggable {
+    skip 0;
+    default 1;
+  }
+  log_format minimal '$request_method $log_area $status $body_bytes_sent $request_time';
+  access_log /dev/stdout minimal if=$loggable;
+
+  # Rate limits (R19/R39 transport caps). Only POSTs are counted: an empty key is never limited.
+  map $request_method $post_key {
+    POST $binary_remote_addr;
+    default "";
+  }
+  limit_req_zone $post_key zone=contact:2m rate=5r/m;
+  limit_req_zone $post_key zone=login:2m rate=30r/m;
+  limit_req_zone $post_key zone=reset:2m rate=5r/m;
+  limit_req_status 429;
+
+  map $uri $static_cache {
+    "~\.[0-9a-f]{12}\.[a-z0-9]+$" "public, max-age=31536000, immutable";
+    default "public, max-age=3600";
+  }
+
+  server {
+    listen 80 default_server;
+    server_name _;
+
+    client_max_body_size 128k;
+    client_body_timeout 15s;
+    client_header_timeout 15s;
+    keepalive_timeout 30s;
+
+    error_page 429 = @rate_limited;
+
+    location @rate_limited {
+      include /etc/nginx/security-headers.conf;
+      default_type text/html;
+      return 429 '<!doctype html><html lang="nl-BE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Even geduld</title></head><body><main><h1>Even geduld</h1><p>Er waren te veel pogingen na elkaar. Wacht een paar minuten en probeer het opnieuw.</p><p><a href="/">Terug naar Home</a></p></main></body></html>';
+    }
+
+    # Container healthcheck for nginx itself (loopback only); the application check is the proxied /healthz.
+    location = /_web_ok {
+      allow 127.0.0.1;
+      deny all;
+      access_log off;
+      default_type text/plain;
+      return 200 "ok\n";
+    }
+
+    location = /healthz {
+      limit_except GET HEAD { deny all; }
+      include /etc/nginx/security-headers.conf;
+      include /etc/nginx/proxy-cms.conf;
+    }
+
+    location /static/ {
+      alias /srv/static/;
+      add_header Cache-Control $static_cache always;
+      include /etc/nginx/security-headers.conf;
+    }
+
+    location /media/ {
+      alias /media/;
+      add_header Cache-Control "public, max-age=86400" always;
+      include /etc/nginx/security-headers.conf;
+    }
+
+    location = /favicon.ico {
+      alias /srv/static/favicon.ico;
+      add_header Cache-Control "public, max-age=86400" always;
+      include /etc/nginx/security-headers.conf;
+    }
+
+    location = /site.webmanifest {
+      alias /srv/static/site.webmanifest;
+      default_type application/manifest+json;
+      add_header Cache-Control "public, max-age=86400" always;
+      include /etc/nginx/security-headers.conf;
+    }
+
+    location = /beheer/login/ {
+      limit_req zone=login burst=20 nodelay;
+      client_max_body_size 8m;
+      include /etc/nginx/security-headers-admin.conf;
+      include /etc/nginx/proxy-cms.conf;
+    }
+
+    location /beheer/password_reset/ {
+      limit_req zone=reset burst=5 nodelay;
+      include /etc/nginx/security-headers-admin.conf;
+      include /etc/nginx/proxy-cms.conf;
+    }
+
+    location /beheer/ {
+      client_max_body_size 8m;
+      include /etc/nginx/security-headers-admin.conf;
+      include /etc/nginx/proxy-cms.conf;
+    }
+
+    # The contact page: POST-only limiting, 128 KiB body (plan §9c.7). GET is never limited.
+    location = /contact/ {
+      limit_req zone=contact burst=5 nodelay;
+      include /etc/nginx/security-headers.conf;
+      include /etc/nginx/proxy-cms.conf;
+    }
+
+    location / {
+      include /etc/nginx/security-headers.conf;
+      include /etc/nginx/proxy-cms.conf;
+    }
+  }
+}

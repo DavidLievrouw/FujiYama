@@ -1,20 +1,55 @@
-FROM nginx:1.31.10-alpine3.24
+# syntax=docker/dockerfile:1
+# Targets: `cms` (Wagtail/gunicorn, also used by `jobs`) and `web` (nginx). Base images and uv are pinned; bump deliberately.
 
-COPY mockup/ /site/
-RUN rm -f /site/README.md
-COPY docker/nginx.conf /etc/nginx/nginx.conf
-COPY docker/default.conf /etc/nginx/conf.d/default.conf
-COPY docker/security-headers.conf /etc/nginx/security-headers.conf
-COPY docker/40-site-url.sh /docker-entrypoint.d/40-site-url.sh
-# Normalise line endings in case the script was checked out with CRLF. The web root must be writable by the
-# unprivileged user because the start-up script fills in SITE_URL there.
-RUN sed -i 's/\r$//' /docker-entrypoint.d/40-site-url.sh \
-    && chmod +x /docker-entrypoint.d/40-site-url.sh \
-    && chown -R nginx:nginx /usr/share/nginx/html /etc/nginx/conf.d
+FROM python:3.13.12-slim-bookworm AS python-base
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
-ENV SITE_URL=https://fuji-yama.dalion.eu
+FROM python-base AS builder
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential pkg-config libmariadb-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=ghcr.io/astral-sh/uv:0.10.9 /uv /usr/local/bin/uv
+WORKDIR /app
+COPY cms/pyproject.toml cms/uv.lock ./
+RUN UV_PROJECT_ENVIRONMENT=/app/.venv uv sync --frozen --no-dev --no-install-project --python-preference only-system
 
+FROM python-base AS cms
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libmariadb3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
+ENV PATH=/app/.venv/bin:$PATH \
+    DJANGO_SETTINGS_MODULE=fujiyama.settings.production \
+    MEDIA_ROOT=/app/media \
+    STATIC_ROOT=/app/staticfiles
+WORKDIR /app
+COPY --from=builder /app/.venv /app/.venv
+COPY cms/ /app/
+# Build-only settings: no database, no secrets, no bootstrap or reset.
+RUN DJANGO_SETTINGS_MODULE=fujiyama.settings.build python manage.py collectstatic --noinput \
+    && mkdir -p /app/media \
+    && chown 10001:10001 /app/media \
+    && chmod -R a+rX /app
+USER 10001:10001
+ENTRYPOINT ["python", "/app/entrypoint.py"]
+CMD ["serve"]
+
+FROM nginx:1.31.10-alpine3.24 AS web
+COPY --from=cms /app/staticfiles /srv/static
+COPY docker/nginx.conf.template /etc/nginx/nginx.conf.template
+COPY docker/security-headers.conf docker/security-headers-admin.conf docker/proxy-cms.conf /etc/nginx/
+COPY docker/web-entrypoint.sh /usr/local/bin/web-entrypoint.sh
+# The script may have been checked out with CRLF.
+# /media must be owned by the cms user: a new named volume copies the ownership of whichever image mounts it first.
+RUN sed -i 's/\r$//' /usr/local/bin/web-entrypoint.sh \
+    && chmod 755 /usr/local/bin/web-entrypoint.sh \
+    && mkdir -p /media && chown 10001:10001 /media \
+    && chmod -R a+rX /srv/static /etc/nginx
 USER nginx
 EXPOSE 80
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
-  CMD wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1
+ENTRYPOINT ["/usr/local/bin/web-entrypoint.sh"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+  CMD wget -qO- http://127.0.0.1/_web_ok >/dev/null || exit 1

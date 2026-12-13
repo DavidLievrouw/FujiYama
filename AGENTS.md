@@ -119,7 +119,11 @@
 
 - Formatting: `.editorconfig` (UTF-8, LF, 4 spaces; HTML/CSS/JS/YAML use 2 spaces as the existing files do) and
   `.csharpierrc.yaml`/`.csharpierignore` only apply if C# is introduced.
-- Mock-up preview: `cd mockup; python -m http.server 8099`. Docker: `docker build -t fuji-yama-web:latest .`
+- Mock-up preview: `cd mockup; python -m http.server 8099`.
+- Phase 2 lives in `cms/` (uv; run everything with `uv run` inside `cms/`): `uv run ruff check .`,
+  `uv run ruff format --check .`, `uv run pytest` (needs the local MariaDB and `fujiyama_test`). Images:
+  `docker build --target cms -t fuji-yama-cms:latest .` and `--target web -t fuji-yama-web:latest .`. Local stack:
+  `docker compose --env-file .env.local -f docker-compose.local.yml up --build`. Details: `README.md`.
 - Header, footer and menu are repeated in each mock-up page: change all five files together (a CMS removes this).
 - Before finishing a task: run the relevant checks (build/tests/Lighthouse if applicable), inspect the final diff, and
   ensure no secrets, generated artifacts or unrelated changes are included.

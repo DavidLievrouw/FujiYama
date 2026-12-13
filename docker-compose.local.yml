@@ -1,0 +1,111 @@
+# Local development (Rancher Desktop, dockerd engine):
+#   docker compose --env-file .env.local -f docker-compose.local.yml up --build
+# Site: http://localhost:8080   Admin: http://localhost:8080/beheer/   Mail catcher (Mailpit): http://localhost:8025
+# Uses the existing local MariaDB container on the bridge `mariadb_default` (database/user `fujiyama`).
+name: fuji-yama-local
+
+x-cms-environment: &cms-environment
+  SITE_URL: http://localhost:8080
+  ALLOWED_HOSTS: localhost,127.0.0.1
+  CSRF_TRUSTED_ORIGINS: http://localhost:8080
+  DB_HOST: ${DB_HOST:-mariadb}
+  DB_NAME: fujiyama
+  DB_USER: fujiyama
+  DB_PASSWORD: ${FUJIYAMA_DB_PASSWORD:?set FUJIYAMA_DB_PASSWORD in .env.local}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env.local}
+  DJANGO_SETTINGS_MODULE: fujiyama.settings.local
+  DJANGO_DEBUG: "true"
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  SMTP_USE_TLS: "false"
+  SMTP_FROM_EMAIL: website@localhost
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+services:
+  web:
+    <<: *hardening
+    build: { context: ., target: web }
+    image: fuji-yama-web:local
+    container_name: fuji-yama-local-web
+    depends_on:
+      cms: { condition: service_healthy }
+    ports: ["127.0.0.1:8080:80"]
+    networks: [edge, internal]
+    volumes:
+      - media:/media:ro
+    # No TRUSTED_PROXY: local HTTP trusts no upstream and ignores caller-supplied forwarding headers.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    tmpfs: [/tmp]
+    mem_limit: 96m
+    pids_limit: 64
+
+  cms:
+    <<: *hardening
+    build: { context: ., target: cms }
+    image: fuji-yama-cms:local
+    container_name: fuji-yama-local-cms
+    networks:
+      internal: { aliases: [cms-http] }
+      db: {}
+    environment:
+      <<: *cms-environment
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+    volumes:
+      - media:/app/media
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    pids_limit: 256
+
+  jobs:
+    <<: *hardening
+    image: fuji-yama-cms:local
+    container_name: fuji-yama-local-jobs
+    command: ["python", "manage.py", "run_jobs"]
+    depends_on:
+      cms: { condition: service_healthy }
+    networks: [db, internal] # internal: reaches Mailpit
+    environment:
+      <<: *cms-environment
+    healthcheck:
+      test: ["CMD", "python", "jobs_healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    tmpfs: [/tmp]
+    mem_limit: 192m
+    pids_limit: 128
+
+  mailpit: # catches all outgoing mail locally
+    image: axllent/mailpit:v1.27.8
+    container_name: fuji-yama-local-mailpit
+    restart: unless-stopped
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [edge, internal]
+    mem_limit: 128m
+    pids_limit: 64
+
+volumes:
+  media:
+    name: fuji-yama-local_media
+
+networks:
+  db:
+    name: ${DB_NETWORK:-mariadb_default}
+    external: true
+  internal:
+    internal: true
+  edge: {}

@@ -1,28 +1,107 @@
+# Production: docker compose up -d --build   (needs .env next to this file; see README and .env.local.example)
+# nginx-proxy-manager forwards to fuji-yama-web:80. No port is published; `cms` is never on the proxy network.
+name: fuji-yama
+
+x-cms-environment: &cms-environment
+  SITE_URL: ${SITE_URL:-https://fuji-yama.dalion.eu}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-fuji-yama.dalion.eu}
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-https://fuji-yama.dalion.eu}
+  DB_HOST: ${DB_HOST:-mariadb}
+  DB_NAME: fujiyama
+  DB_USER: fujiyama
+  DB_PASSWORD: ${FUJIYAMA_DB_PASSWORD:?set FUJIYAMA_DB_PASSWORD in .env}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}
+  DJANGO_SETTINGS_MODULE: fujiyama.settings.production
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+  SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+  SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
 services:
-  fuji-yama:
-    build: .
-    image: fuji-yama-web:latest
+  web: # nginx: static files, media, security headers, rate limits, proxy to cms
+    <<: *hardening
+    build: { context: ., target: web }
+    image: fuji-yama-web:${VERSION:-latest}
     container_name: fuji-yama-web
-    restart: unless-stopped
+    depends_on:
+      cms: { condition: service_healthy }
+    expose: ["80"]
+    networks: [proxy, internal]
+    volumes:
+      - media:/media:ro
     environment:
-      SITE_URL: ${SITE_URL:-https://fuji-yama.dalion.eu}
-    expose:
-      - "80"
-    networks:
-      - proxy
-    mem_limit: 64m
+      TRUSTED_PROXY: ${TRUSTED_PROXY:?set the nginx-proxy-manager network alias or address in .env}
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    tmpfs: [/tmp]
+    mem_limit: 96m
     pids_limit: 64
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    tmpfs:
-      - /tmp
-      - /usr/share/nginx/html:uid=101,gid=101,mode=0755
+
+  cms: # Wagtail / gunicorn (2 workers), non-root; the only service that writes media
+    <<: *hardening
+    build: { context: ., target: cms }
+    image: fuji-yama-cms:${VERSION:-latest}
+    container_name: fuji-yama-cms
+    networks:
+      internal: { aliases: [cms-http] }
+      db: {}
+    environment:
+      <<: *cms-environment
+      DJANGO_DEBUG: "false"
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+    volumes:
+      - media:/app/media
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    pids_limit: 256
+
+  jobs: # same image as cms; scheduled maintenance (no migrations, accounts or web server)
+    <<: *hardening
+    image: fuji-yama-cms:${VERSION:-latest}
+    container_name: fuji-yama-jobs
+    command: ["python", "manage.py", "run_jobs"]
+    depends_on:
+      cms: { condition: service_healthy }
+    networks: [db]
+    environment:
+      <<: *cms-environment
+      DJANGO_DEBUG: "false"
+    healthcheck:
+      test: ["CMD", "python", "jobs_healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    tmpfs: [/tmp]
+    mem_limit: 192m
+    pids_limit: 128
+
+volumes:
+  media:
+    name: fuji-yama_media # fixed name: the host backup script refers to it
 
 networks:
   proxy:
-    # Existing Docker network shared with nginx-proxy-manager; set PROXY_NETWORK to its real name.
     name: ${PROXY_NETWORK:-proxy}
     external: true
+  db:
+    name: ${DB_NETWORK:-motorsports_net}
+    external: true
+  internal:
+    internal: true
