@@ -524,52 +524,90 @@ seeded, contact form to Mailpit, 429 after the burst of 5, forged `X-Limit-Req-S
 Implementation pitfalls found in M2 (Wagtail page validation and permissions, migrations, ruff, nginx dry-run limiting,
 image sizing, shell habits) are recorded in `AGENTS.md` ("Lessons learned", entries marked M2).
 
-### Handover to the next agent (state after M2)
+**Status (M3):** M3 implemented on branch `m3-training-engine` (branched from `m2-site-settings-pages`), awaiting the
+owner's review. Built: the models `TrainingSlot`, `ClosurePeriod` and `SessionOverride` (migration `0003`), the pure
+engine `training/schedule.py` (`sessions_between`, DST-safe, one function for every consumer), the selectors
+`current_session`, `next_session`, `restart_session` and `group_statuses` (R12, R29), the server-side rules in
+`training/rules.py` shared by all admin forms (R5, R6, R30, R38, R44, R45), the admin under *Training* (hours, "Geen
+training", "Training verplaatsen of vervangen", groups), the "Wijzig vanaf datum" action (R30), the fixed groups (R50),
+a dashboard warning when a group has no known next training (R6), the baseline hours in the seed, and the editor
+permissions. Deviations and assumptions (analyst defaults, to confirm):
+- **R4 event seam:** `CalendarEvent` is an M5 model. The engine already resolves events (`EventData`; an event only wins
+  over a *replaced* session of the same start time and covers only its groups; the lowest id wins), but
+  `training/events.py::visible_events_between()` returns nothing until M5 plugs the real source in.
+- **R15 gap:** trainers and FAQ items (M2) are `Orderable` without revisions; the plan says they have revisions.
+  Outside M3, not changed. Decide with the owner whether it matters.
+- A replacement ("vervangen") requires a category; a title is required for a replacement (model `clean`).
+- Slot overlap is rejected per group, weekday and validity range; different groups may overlap. Sunday 02:00–02:59
+  hours are rejected (spring DST). Autumn ambiguous times use the first occurrence.
+- Writes to the schedule are serialized by locking the default `Site` row (`training/views.py`). Bulk delete is only
+  validated, not locked (best effort).
+- Seed: the baseline slots start on the day of seeding (nothing is invented about the past).
+- The "other date" select on the override form is my reading of R5/§6b: a date picked from the list of upcoming
+  training days wins over the typed date.
+Verified in M3: `ruff` clean, `makemigrations --check` clean, `pytest` 246 passed and 1 skipped (110 in `training/`,
+covering summer break, week off, replacement, per-group audience, event precedence, restart date, current/next
+boundaries, effective-dated changes keeping the past, past corrections, DST 29/03/2026 and the year boundary), local
+stack rebuilt and reseeded, all training admin pages checked in the browser at 1440 px. Not verified: the pages at
+390 px (admin), Lighthouse (M6). Pitfalls are recorded in `AGENTS.md` (entries marked M3).
 
-Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1 and M2 entry before debugging), this plan
-(§8 milestones, R58 workflow, §9b, §9c),
-`README.md` (commands). Work one milestone at a time and stop for the owner's OK at the end (R58).
+### Handover to the next agent (state after M3)
+
+Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M3 entry before debugging), this plan
+(§8 milestones, R58 workflow, §9b, §9c), `README.md` (commands). Work one milestone at a time and stop for the owner's
+OK at the end (R58).
 
 **Git state**
-- M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages` (branched from it, commits on top); both are pushed and
-  approved. Unless the owner says they were merged, branch M3 from the M2 branch: `git checkout -b m3-training-engine`
-  (name per R58). Never merge, push to production or deploy.
+- M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine` (each branched from the previous
+  one, commits on top). M1 and M2 are pushed and approved; M3 is committed locally and awaits review. Unless the owner
+  says they were merged, branch M4 from the M3 branch: `git checkout -b m4-training-home` (name per R58). Never merge,
+  push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
 
 **Local environment (this machine; not in git)**
 - MariaDB container `mariadb` has databases `fujiyama` and `fujiyama_test` and user `fujiyama@%`. The password is in
   `.env.local` (git-ignored; never print or commit it). `.env.local.example` lists every variable.
-- The local stack is running and was seeded with `seed_content --confirm-reset=fujiyama` (admin = `INITIAL_ADMIN_EMAIL`).
-  Rebuild after code changes with `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`.
-  Mail goes to Mailpit at <http://localhost:8025>.
-- Tests: `cd cms; uv run pytest` (136 pass, 1 skipped on Windows, about a minute), `uv run ruff check .`, `uv run ruff format --check .`.
+- The local stack runs the M3 build and was reseeded with `seed_content --confirm-reset=fujiyama` (admin =
+  `INITIAL_ADMIN_EMAIL`; the seeded slots start on the seeding day). Rebuild after code changes with
+  `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`. Mail goes to Mailpit at
+  <http://localhost:8025>.
+- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (246 pass, 1 skipped on Windows, about 100
+  s), `uv run ruff check .`, `uv run ruff format --check .`.
 
 **Code map (`cms/`)**
 - `core/`: `models.py` (user, `HomePage`, `AboutPage`, `HomeCard`, `Trainer`, `ClubPhone`, `DojoKunLine`, the site
-  settings `ClubInformation` and `TechnicalSettings`, abstract `CorePage`), `bootstrap.py` (idempotent start-up),
-  `content.py` (Dutch seed texts), `club.py` (menu and club facts), `phone.py`, `seed.py` (seed images and sample
-  content), `forms.py` (image limits), `jobs.py`, `wagtail_hooks.py` (R46 guards, snippet viewsets, 2FA),
+  settings `ClubInformation` and `TechnicalSettings`, abstract `CorePage`), `bootstrap.py` (idempotent start-up, editor
+  permissions), `content.py` (Dutch seed texts, baseline `TRAINING_SLOTS`), `club.py` (menu and club facts), `phone.py`,
+  `seed.py`, `forms.py` (image limits), `jobs.py`, `wagtail_hooks.py` (R46 guards, snippet viewsets, 2FA),
   `context_processors.py`, `templatetags/site.py` (`picture`, `club_json_ld`).
-- `contact/`: `models.py`, `forms.py`, `views.py` (form handling, signed tokens, PRG, 429 and CSRF branches),
-  `notifications.py` (claim/lease/retry/purge), `wagtail_hooks.py` ("Berichten").
-- `training/` (`TrainingGroup`, `FaqItem`, `TrainingPage`) and `club_calendar/` (`CalendarPage`, hero only).
+- `contact/`: `models.py`, `forms.py`, `views.py`, `notifications.py`, `wagtail_hooks.py` ("Berichten").
+- `training/`: `models.py` (groups, FAQ, `TrainingPage`, slots, closures, overrides), `schedule.py` (the engine: pure
+  `resolve_window`, `load_schedule_data`, `sessions_between`), `selectors.py` (current/next/restart per group),
+  `rules.py` (all validation, returns Dutch `Problem`s), `forms.py`, `views.py` (serialized writes, "Wijzig vanaf
+  datum"), `wagtail_hooks.py` (viewsets, delete protection, dashboard warning), `clock.py` (the only place that reads
+  the time; tests patch `training.clock.now`), `venue.py` (club default venue), `events.py` (R4 seam), `constants.py`
+  (weekday names, categories, `format_date`/`format_time`). `club_calendar/` (`CalendarPage`, hero only).
 - Templates: `templates/{base,core,training,club_calendar,contact,errors}`. `docker/nginx.conf.template` and
   `docker/proxy-cms.conf` hold the contact limiting.
 
-**What M3 starts from**
-- `TrainingPage` shows the hero, trial block and FAQ only; the schedule, closures and overrides (R4–R6, R50) are M3.
-  The Home page omits the hours block and "Volgende training" until the schedule function exists.
-- Seed content lives in `core/content.py` and `core/seed.py`; `--sample-events` is still a no-op.
+**What M4 starts from**
+- Everything M4 needs is in `training.schedule.sessions_between(from, to)` (sessions with status, location, notes and
+  closure summaries) and `training.selectors.group_statuses(group_ids)` (current, next, break and restart per group).
+  Do not recompute hours anywhere else. The Training page and the home page still show no hours; render them from these
+  functions (R12, R29) and keep the mock-up markup and design.
+- Group texts (age label, note, order) are editable on `TrainingGroup`.
+- The calendar (`CalendarEvent`) is M5: when it exists, implement `training/events.py::visible_events_between()`.
 - Club facts stay in `ClubInformation`/`ClubPhone`; never hard-code them in templates.
 
 **Open items carried over**
 - Not verified: real client IP behind nginx-proxy-manager, production MariaDB capabilities, `clear_media` symlink test
   (skipped on Windows), Lighthouse, real SMTP delivery.
-- Deferred: "Aanmelding deblokkeren" admin view (§9.3), static nginx error pages (M6), full R42 device-guard coverage.
+- Deferred: "Aanmelding deblokkeren" admin view (§9.3), static nginx error pages (M6), full R42 device-guard coverage,
+  R15 revisions for trainers and FAQ items (see the M3 status).
 - Ask the owner one question at a time for any product, content or data-model decision not settled in the plan.
-- The plan gained M7 (security hardening, R60, and self-hosted cookieless Matomo, R59) and go-live is now M8. Nothing of
-  M7 exists yet: do not add analytics or a third-party origin before M7.
+- The plan has M7 (security hardening, R60, and self-hosted cookieless Matomo, R59) and go-live is M8. Nothing of M7
+  exists yet: do not add analytics or a third-party origin before M7.
 
 ## 9. Original owner questions (answered)
 

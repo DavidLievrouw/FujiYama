@@ -179,3 +179,25 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   (served with `python -m http.server`) for every visual change.
 - **M2 – plan documents:** PLAN-2.md holds the decisions and the milestone status/handover; AGENTS.md holds the
   pitfalls. Record each milestone's lessons here at its end and add a pointer in the plan's status paragraph.
+- **M3 – Wagtail snippets:** the URL namespaces are `wagtailsnippets_<app>_<model>` (e.g.
+  `wagtailsnippets_training_trainingslot:add|edit|delete|list`); the viewset `name` does not change them. Put the
+  panels in the viewset (`edit_handler = ObjectList([...], base_form_class=...)`) when the form has form-only fields.
+  The first `list_display` entry must be a model attribute such as `"__str__"`: it becomes the title column with the
+  edit link and row buttons, while a custom `Column` first leaves rows without any link (posting straight to the URLs in
+  tests will not notice, so assert the listing HTML). `before_bulk_action` bypasses a viewset's permission policy, so
+  guard bulk delete in that hook as well (R50, R30). `before_delete_snippet(request, instances)` and
+  `before_bulk_action` also fire for snippets, so page-only hooks must ignore non-page objects. Wrapping
+  `edit_view_class` also covers restoring a revision. `ParentalManyToManyField` values need `.add()` then `.save()`.
+- **M3 – training engine:** the clock lives in `training/clock.py`; tests patch `training.clock.now` (frozen at
+  Wednesday 16/12/2026 13:00 Brussels in the training tests). Validation lives in `training/rules.py` and is called by
+  the forms with the DB original loaded by pk, so crafted posts and revision restores are held to the same rules.
+  Schedule writes take a row lock on the default `Site` (`serialized_changes`). History (R30) means occurrences whose
+  start instant is not after now: a slot keeps its history signature, cannot be backdated or deleted, only stopped for
+  the future. `CalendarEvent` is M5; the engine already takes `EventData` and `events.visible_events_between()` is the
+  seam. The dashboard warning only names a break while a closure covers today.
+- **M3 – tooling:** run `pytest` with `--show-capture=no`: Wagtail's INFO logs flood the output otherwise (and `-s`
+  prints them anyway). Ruff DJ012 flags model members in the wrong order (fields, `Meta`, `__str__`, then methods).
+  Working-copy files use CRLF: multi-line PowerShell string replaces do not match, use the edit tool.
+- **M3 – local checks:** to look at admin pages without the 2FA/password-change flow, create a session with
+  `Client().force_login(user)` plus a throwaway confirmed `TOTPDevice` in `manage.py shell` inside the `cms` container,
+  clear `must_change_password`, and pass the session cookie to Playwright. Local data only; reseed resets it.
