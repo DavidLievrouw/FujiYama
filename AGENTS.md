@@ -108,6 +108,8 @@
   MariaDB). Local development: Rancher Desktop (dockerd engine), `docker-compose.local.yml`, `http://localhost:8080`,
   the existing local MariaDB container `mariadb` on the bridge `mariadb_default`, Mailpit for mail. Database and user
   `fujiyama`; the password only in `.env`/`.env.local` (git-ignored), never in files, logs or commits.
+- From M7 (PLAN-2.md, R59): a self-hosted Matomo (own host `stats.<site host>`, own database/user `matomo`, pinned
+  official image, joins `proxy` and the database network, no host port). The `seed_content` reset never touches it.
 - Docker image: base images pinned; production uses `docker-compose.yml`, local uses `docker-compose.local.yml`.
 - Docker image behind nginx-proxy-manager (TLS terminated there); the container publishes no host port, joins the
   external proxy network, runs as non-root with a read-only root filesystem, dropped capabilities and memory/PID limits
