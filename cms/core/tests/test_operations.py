@@ -135,6 +135,8 @@ class TestAdvisoryLock:
 
 
 class TestJobs:
+    DAILY = ("clear_sessions", "clear_login_attempts", "purge_messages")
+
     def test_due_instant_follows_brussels_time_across_dst(self):
         winter = datetime(2025, 1, 15, 12, 0, tzinfo=UTC)
         summer = datetime(2025, 7, 15, 12, 0, tzinfo=UTC)
@@ -157,19 +159,20 @@ class TestJobs:
 
     def test_daily_tasks_run_once_then_wait_for_the_next_day(self, db):
         first = datetime(2025, 1, 15, 12, 0, tzinfo=UTC)
-        assert jobs.run_pass(first) == {"clear_sessions": True, "clear_login_attempts": True}
-        assert jobs.run_pass(datetime(2025, 1, 15, 13, 0, tzinfo=UTC)) == {}
-        assert set(jobs.run_pass(datetime(2025, 1, 16, 2, 6, tzinfo=UTC))) == {"clear_sessions", "clear_login_attempts"}
+        assert jobs.run_pass(first) == {"contact_notifications": True, **dict.fromkeys(self.DAILY, True)}
+        assert jobs.run_pass(datetime(2025, 1, 15, 13, 0, tzinfo=UTC)) == {"contact_notifications": True}
+        assert set(jobs.run_pass(datetime(2025, 1, 16, 2, 6, tzinfo=UTC))) == {"contact_notifications", *self.DAILY}
 
     def test_long_outage_causes_one_catch_up(self, db):
         jobs.run_pass(datetime(2025, 1, 1, 12, 0, tzinfo=UTC))
-        assert len(jobs.run_pass(datetime(2025, 3, 1, 12, 0, tzinfo=UTC))) == 2
-        assert jobs.run_pass(datetime(2025, 3, 1, 12, 5, tzinfo=UTC)) == {}
+        assert set(jobs.run_pass(datetime(2025, 3, 1, 12, 0, tzinfo=UTC))) == {"contact_notifications", *self.DAILY}
+        assert jobs.run_pass(datetime(2025, 3, 1, 12, 5, tzinfo=UTC)) == {"contact_notifications": True}
 
     def test_failure_stores_only_an_error_code(self, db, monkeypatch):
         def explode():
             raise ValueError("contains private@example.test")
 
+        monkeypatch.setattr(jobs, "POLL_TASKS", ())
         monkeypatch.setattr(jobs, "DAILY_TASKS", (jobs.Task("explode", explode),))
         assert jobs.run_pass(datetime(2025, 1, 15, 12, 0, tzinfo=UTC)) == {"explode": False}
         state = JobState.objects.get(name="explode")
