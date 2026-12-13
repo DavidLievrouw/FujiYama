@@ -15,7 +15,7 @@
     <div class="team">
       {% for trainer in trainers %}
       <article class="person">
-        {% picture trainer.photo trainer.photo_alt "(min-width: 760px) 25vw, 40vw" ratio="4x5" widths="300,450,600" %}
+        {% picture trainer.photo trainer.photo_alt "(min-width: 760px) 25vw, 40vw" widths="300,450,600" %}
         <div>
           <h3>{{ trainer.name }}</h3>
           {% if trainer.role %}<span class="role">{{ trainer.role }}</span>{% endif %}

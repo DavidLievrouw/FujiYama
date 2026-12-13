@@ -42,7 +42,7 @@
     <div class="cards">
       {% for card in cards %}
       <article class="card">
-        {% picture card.image card.image_alt "(min-width: 760px) 33vw, 100vw" ratio="4x5" widths="400,600,800" %}
+        {% picture card.image card.image_alt "(min-width: 760px) 33vw, 100vw" widths="400,600,800" %}
         <div class="card-body">
           {% if card.tag_text %}<span class="tag">{{ card.tag_text }}</span>{% endif %}
           <h3>{{ card.title }}</h3>
@@ -72,7 +72,7 @@
       <h2>{{ page.location_heading }}</h2>
       {% include "core/_address.html" %}
     </div>
-    {% if page.location_photo %}{% picture page.location_photo page.location_photo_alt "(min-width: 760px) 50vw, 100vw" ratio="4x3" widths="600,900,1200" css_class="location-photo" %}{% endif %}
+    {% if page.location_photo %}{% picture page.location_photo page.location_photo_alt "(min-width: 760px) 50vw, 100vw" widths="600,900,1200" css_class="location-photo" %}{% endif %}
   </div>
 </section>
 {% endblock %}

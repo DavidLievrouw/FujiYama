@@ -172,5 +172,10 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
 - **M2 – shell habits:** do not leave `out.txt`/`err.txt` or `*.tmp` files in the repo; curl cannot take a 140 kB argument,
   use `--data-binary @file`. After an IDE or agent crash, check for orphaned background `python` processes and stray
   large files (a runaway helper script once wrote a 7 GB `out.txt`); stop them by PID and delete the files.
+- **M2 – images:** an `<img>` with `width`/`height` attributes keeps that fixed pixel height when CSS only sets `width: 100%`
+  and `aspect-ratio`, so photos became taller than in the mock-up. The base stylesheet therefore sets `img { height: auto }`.
+  Do not crop on the server (`ratio=`) where the mock-up crops in CSS with `object-fit`/`object-position`: the
+  server crop is centred and ignores `object-position`. Compare element sizes and screenshots against `mockup/`
+  (served with `python -m http.server`) for every visual change.
 - **M2 – plan documents:** PLAN-2.md holds the decisions and the milestone status/handover; AGENTS.md holds the
   pitfalls. Record each milestone's lessons here at its end and add a pointer in the plan's status paragraph.
