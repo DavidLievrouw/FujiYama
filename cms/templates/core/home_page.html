@@ -56,6 +56,16 @@
   </div>
 </section>
 
+<section class="schedule" id="training">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">{{ page.hours_kicker }}</span>
+      <h2>{{ page.hours_heading }}</h2>
+    </div>
+    {% include "training/_weekly_hours.html" with hours=training_hours %}
+  </div>
+</section>
+
 <section class="trial">
   <div class="container">
     <div class="big">{{ page.trial_number }}</div>

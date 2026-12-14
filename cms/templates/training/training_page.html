@@ -3,6 +3,16 @@
 {% block content %}
 {% include "core/_page_hero.html" %}
 
+<section class="hours">
+  <div class="container">
+    {% include "training/_break_banner.html" with breaks=schedule.breaks %}
+    <h2 class="sr-only">Trainingsuren per groep</h2>
+    {% include "training/_weekly_hours.html" with hours=schedule.hours %}
+  </div>
+</section>
+
+{% include "training/_upcoming.html" %}
+
 <section class="schedule">
   <div class="container two-col">
     <div>

@@ -958,6 +958,120 @@ section {
   font-size: 0.95rem;
 }
 
+/* Training hours: next training, breaks and upcoming changes */
+.slots li {
+  flex-wrap: wrap;
+}
+.slot-venue {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.next {
+  display: grid;
+  gap: 0.2rem;
+  margin: 1.2rem 0 0;
+  padding: 0.9rem 1rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--red);
+  border-radius: 10px;
+}
+.next-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--red-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.next-text {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.next-detail {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.pulse {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--red);
+  animation: pulse 1.6s ease-out infinite;
+}
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 #e0212b99;
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 0.5rem #e0212b00;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+.notice {
+  margin-bottom: 1.5rem;
+  padding: 1.4rem 1.6rem;
+  background: linear-gradient(120deg, #e0212b26, transparent 70%), var(--surface);
+  border: 1px solid #e0212b66;
+  border-left: 4px solid var(--red);
+  border-radius: var(--radius);
+}
+.notice h2 {
+  font-size: clamp(1.4rem, 4vw, 1.9rem);
+  margin: 0.7rem 0 0.4rem;
+}
+.notice p {
+  margin: 0.3rem 0 0;
+  color: #d3d5d9;
+}
+.notice .notice-restart {
+  color: var(--text);
+  font-weight: 700;
+}
+.notice-tags,
+.event-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.event-tags {
+  margin-bottom: 0.4rem;
+}
+.label {
+  display: inline-block;
+  padding: 0.1rem 0.65rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.label--off {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.hours + .upcoming {
+  padding-top: 0;
+}
+.upcoming .event {
+  align-items: start;
+}
+.upcoming .event p + p {
+  margin-top: 0.2rem;
+}
+
 /* About */
 .prose {
   max-width: 68ch;

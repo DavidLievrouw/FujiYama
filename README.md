@@ -42,7 +42,8 @@ docker compose --env-file .env.local -f docker-compose.local.yml up --build
 - On first start the `cms` container migrates the database, creates the base content and the initial administrator
   (`INITIAL_ADMIN_EMAIL`/`INITIAL_ADMIN_PASSWORD` from `.env.local`; a password change is forced at first login).
 - Stop: `docker compose --env-file .env.local -f docker-compose.local.yml down` (add `-v` to delete the media volume).
-- Fill the site with the initial content (club facts, page texts, trainers, FAQ and seed images). This is a **full
+- Fill the site with the initial content (club facts, page texts, trainers, FAQ, seed images, the baseline training
+  hours starting on the seeding day and the Christmas break 19/12–08/01 that has not ended yet). This is a **full
   reset** of all site application data, including accounts and messages, so use it on a fresh or disposable database:
   `docker exec fuji-yama-local-cms python manage.py seed_content --confirm-reset=fujiyama`. In production it also needs
   `ALLOW_DESTRUCTIVE_RESET=yes` for that single run; stop the site services and take a backup first.

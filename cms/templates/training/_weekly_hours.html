@@ -1,0 +1,25 @@
+{# The weekly hours per group, from the slots valid today (§4.2a). `hours` comes from training.presentation. #}
+<div class="schedule-grid">
+  {% for item in hours %}
+  <div class="group">
+    <h3>{{ item.group.name }}{% if item.group.age_label %} <span>{{ item.group.age_label }}</span>{% endif %}</h3>
+    {% if item.slots %}
+    <ul class="slots">
+      {% for slot in item.slots %}
+      <li><b>{{ slot.weekday }}</b><span class="time">{{ slot.hours }}</span>{% if slot.venue %}<span class="slot-venue">{{ slot.venue }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="note">Nog geen vaste trainingsuren.</p>
+    {% endif %}
+    {% if item.group.note %}<p class="note">{{ item.group.note }}</p>{% endif %}
+    {% with highlight=item.highlight %}{% if highlight %}
+    <p class="next next--{{ highlight.state }}">
+      <span class="next-label">{% if highlight.state == "now" %}<span class="pulse" aria-hidden="true"></span>{% endif %}{{ highlight.label }}</span>
+      <span class="next-text">{{ highlight.text }}</span>
+      {% if highlight.detail %}<span class="next-detail">{{ highlight.detail }}</span>{% endif %}
+    </p>
+    {% endif %}{% endwith %}
+  </div>
+  {% endfor %}
+</div>

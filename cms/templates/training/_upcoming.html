@@ -1,0 +1,29 @@
+{# Only what deviates in the coming 42 days (§4.2b). `schedule` comes from training.presentation. #}
+<section class="upcoming" aria-labelledby="komende-trainingen">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">Komende trainingen</span>
+      <h2 id="komende-trainingen">Wat is er anders?</h2>
+      <p>Wijzigingen tot en met {{ schedule.upcoming_until }}.{% if schedule.breaks %} De onderbreking hierboven staat hier niet nog eens.{% else %} Alle andere trainingen gaan gewoon door.{% endif %}</p>
+    </div>
+    {% if schedule.upcoming %}
+    <ul class="events">
+      {% for item in schedule.upcoming %}
+      <li class="event">
+        <div class="event-date" aria-hidden="true"><b>{{ item.day_number }}</b><span>{{ item.month }}</span></div>
+        <div>
+          <div class="event-tags">
+            <span class="label{% if item.kind == 'closure' or item.kind == 'cancelled' %} label--off{% endif %}">{{ item.label }}</span>
+            {% if item.audience %}<span class="label">{{ item.audience }}</span>{% endif %}
+          </div>
+          <h3>{{ item.title }}</h3>
+          {% for line in item.lines %}<p>{{ line }}</p>{% endfor %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="panel">{% if schedule.breaks %}Buiten de onderbreking hierboven zijn er geen wijzigingen.{% else %}Geen wijzigingen: alle trainingen gaan door volgens de vaste uren.{% endif %}</p>
+    {% endif %}
+  </div>
+</section>

@@ -1,6 +1,6 @@
-"""Initial photos, cards, trainers and FAQ from the mock-up. Only `seed_content` (after a reset) calls this."""
+"""Initial photos, cards, trainers, FAQ, hours and Christmas break. Only `seed_content` (after a reset) calls this."""
 
-from datetime import time
+from datetime import date, time
 from pathlib import Path
 
 from django.conf import settings
@@ -34,11 +34,18 @@ def import_image(filename: str, title: str) -> Image:
         )
 
 
+def christmas_break_dates(today: date) -> tuple[date, date]:
+    """The seeded break 19/12 – 08/01 that has not ended yet on `today`."""
+    end = content.CHRISTMAS_BREAK["end"]
+    end_year = today.year if (today.month, today.day) <= end else today.year + 1
+    return date(end_year - 1, *content.CHRISTMAS_BREAK["start"]), date(end_year, *end)
+
+
 def seed_sample_content() -> None:
     """Fill the fresh site with the mock-up's photos and variable lists (R49: ordinary content, no sample flag)."""
     from contact.models import ContactPage
     from training import clock
-    from training.models import FaqItem, TrainingGroup, TrainingPage, TrainingSlot
+    from training.models import ClosurePeriod, FaqItem, TrainingGroup, TrainingPage, TrainingSlot
 
     images: dict[str, Image] = {}
 
@@ -95,6 +102,18 @@ def seed_sample_content() -> None:
             valid_from=clock.today(),
         )
         slot.save_revision()
+
+    closure_start, closure_end = christmas_break_dates(clock.today())
+    closure = ClosurePeriod(
+        title=content.CHRISTMAS_BREAK["title"],
+        start_date=closure_start,
+        end_date=closure_end,
+        public_message=content.CHRISTMAS_BREAK["public_message"],
+    )
+    closure.save()
+    closure.groups.add(*groups.values())
+    closure.save()
+    closure.save_revision()
 
     info = ClubInformation.objects.get()
     info.share_image = photo("og-image.jpg", PHOTO_TITLES["og-image.jpg"])

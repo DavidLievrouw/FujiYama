@@ -38,6 +38,8 @@ HOME = {
         "Bij Fuji-Yama leer je niet alleen de kunst van Shotokan karate, maar ook discipline, zelfverdediging en "
         "uithouding. Onze club is de perfecte plek om te komen proeven."
     ),
+    "hours_kicker": "Trainingsuren",
+    "hours_heading": "Wanneer trainen we?",
     "trial_number": "3",
     "trial_heading": "gratis proeflessen",
     "trial_text": (
@@ -208,6 +210,14 @@ TRAINING_SLOTS = (
     ("Junioren (6+)", 2, "19:30", "21:00"),
     ("Junioren (6+)", 5, "10:00", "11:00"),
 )
+
+# The seeded break for all groups: 19/12 through 08/01 (both included), the first one that has not ended yet.
+CHRISTMAS_BREAK = {
+    "title": "Kerstvakantie",
+    "start": (12, 19),
+    "end": (1, 8),
+    "public_message": "Fijne feestdagen en tot in het nieuwe jaar!",
+}
 
 FAQ = [
     (

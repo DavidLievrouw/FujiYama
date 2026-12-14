@@ -89,6 +89,25 @@ class TestSeedAndPermissions:
         assert all(s.revisions.count() == 1 for s in slots)
         senioren_days = sorted(s.weekday for s in slots if s.group.name.startswith("Senioren"))
         assert senioren_days == [2, 4, 5]
+        closure = ClosurePeriod.objects.get()
+        assert (closure.title, closure.start_date, closure.end_date) == (
+            "Kerstvakantie",
+            date(2026, 12, 19),
+            date(2027, 1, 8),
+        )
+        assert closure.groups.count() == TrainingGroup.objects.count() == 2
+        assert closure.revisions.count() == 1
+
+    @pytest.mark.parametrize(
+        ("today", "expected"),
+        [
+            (date(2026, 12, 16), (date(2026, 12, 19), date(2027, 1, 8))),
+            (date(2027, 1, 8), (date(2026, 12, 19), date(2027, 1, 8))),
+            (date(2027, 1, 9), (date(2027, 12, 19), date(2028, 1, 8))),
+        ],
+    )
+    def test_seeded_christmas_break_is_the_one_that_has_not_ended(self, today, expected):
+        assert seed.christmas_break_dates(today) == expected
 
     def test_editors_manage_hours_and_breaks_but_only_edit_groups(self, editor_user):
         for model in ("trainingslot", "closureperiod", "sessionoverride"):

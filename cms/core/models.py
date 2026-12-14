@@ -197,6 +197,9 @@ class HomePage(Page):
     audience_heading = models.CharField("Voor wie: kop", max_length=120)
     audience_intro = models.TextField("Voor wie: tekst", max_length=600, blank=True)
 
+    hours_kicker = models.CharField("Trainingsuren: kleine titel", max_length=80)
+    hours_heading = models.CharField("Trainingsuren: kop", max_length=120)
+
     trial_number = models.CharField("Proefles: groot cijfer", max_length=4)
     trial_heading = models.CharField("Proefles: kop", max_length=80)
     trial_text = models.TextField("Proefles: tekst", max_length=400, blank=True)
@@ -250,6 +253,10 @@ class HomePage(Page):
             heading="Voor wie?",
         ),
         MultiFieldPanel(
+            [FieldPanel("hours_kicker"), FieldPanel("hours_heading")],
+            heading="Trainingsuren (de uren zelf staan in het menu Training → Trainingsuren)",
+        ),
+        MultiFieldPanel(
             [
                 FieldPanel("trial_number"),
                 FieldPanel("trial_heading"),
@@ -282,6 +289,13 @@ class HomePage(Page):
         require_alt(errors, self, "location_photo", "location_photo_alt")
         if errors:
             raise ValidationError(errors)
+
+    def get_context(self, request, *args, **kwargs):
+        from training.presentation import home_hours
+
+        context = super().get_context(request, *args, **kwargs)
+        context["training_hours"] = home_hours()
+        return context
 
     @property
     def hero_title(self) -> str:
