@@ -667,6 +667,13 @@ OK at the end (R58).
 - M6 (§8): hardening and quality (headers incl. the admin path, jobs, sitemap, Lighthouse and screenshots at 390/1440 px,
   simplified admin, resource measurement, README, Dutch editor guide, usability test). Add `/kalender/` month pages to
   the sitemap only if the owner wants them (ask).
+- Admin language (owner remark during the M5 review, deferred to M6's simplified admin): Wagtail's Dutch catalogs
+  are complete, yet the admin looks mixed. Wagtail's Dutch keeps English jargon ("Workflows", "Sites", "Root", "LIVE",
+  "Editor Guide", "Dashboard", "Error 404", "Ga naar de Wagtail admin") and mixes "u"/"je"; some values are not
+  translated ("True" in the users list, "None" in page search results, the Sites list column headers); developer menus
+  are visible (Workflows, Sites, Collecties, Doorverwijzingen, Rapporten, Help "What's new"/"Editor Guide", the
+  documents count on the dashboard). Plan: hide the developer menus and override the remaining strings with our own
+  Dutch wording in a project `LOCALE_PATHS` catalog (it takes precedence over app catalogs).
 - Do not recompute hours or calendar entries anywhere else: home, Training and Kalender all follow the engine.
 - Club facts stay in `ClubInformation`/`ClubPhone`; never hard-code them in templates.
 
