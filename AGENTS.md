@@ -244,3 +244,7 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
 - **M5 – content:** Wachtebeke merged into Lochristi but kept postcode 9185: addresses read "9185 Lochristi
   (Wachtebeke)". Real club events and replacements live in `core/content.py` (`ACTIVITIES`, `REPLACEMENTS`); seeding
   skips replacements already in the past.
+- **M5 – PowerShell scripting:** `@(@('a','b'))` flattens to `@('a','b')`, so a replace table with a single pair loops
+  over the two strings and replaces single characters. Use the edit tool for one-off doc edits, or `,@('a','b')`.
+  Admin language checks: Wagtail's Dutch catalogs are complete; English seen in the admin is Wagtail jargon or
+  untranslated values (see the M6 notes in PLAN-2.md), not a missing locale.
