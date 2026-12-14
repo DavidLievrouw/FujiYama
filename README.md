@@ -47,8 +47,7 @@ docker compose --env-file .env.local -f docker-compose.local.yml up --build
   and the club's real calendar activities). This is a **full
   reset** of all site application data, including accounts and messages, so use it on a fresh or disposable database:
   `docker exec fuji-yama-local-cms python manage.py seed_content --confirm-reset=fujiyama`. In production it also needs
-  `ALLOW_DESTRUCTIVE_RESET=yes` for that single run; stop the site services and take a backup first. Add
-  `--sample-events` to the same reset to also create a few invented calendar activities for testing (delete them by hand).
+  `ALLOW_DESTRUCTIVE_RESET=yes` for that single run; stop the site services and take a backup first.
 
 ### Contact form and e-mail
 

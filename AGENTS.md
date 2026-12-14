@@ -74,7 +74,7 @@
 - Seeding is an explicit **full reset**: `seed_content --confirm-reset=fujiyama` clears all site application data
   (including accounts/2FA, messages/history and uploaded media), then recreates the administrator and initial content.
   Stop site services and back up first; never reset at startup, build, migration or deploy, or touch other shared
-  databases/volumes. Invented calendar events are added only with `--sample-events` after that same reset. In
+  databases/volumes. The seed adds only real club activities, never invented ones (owner decision, M5). In
   production (`DJANGO_DEBUG=false`) it also needs `ALLOW_DESTRUCTIVE_RESET=yes` for that single run (PLAN-2.md, R54).
   No sample flags, badges or bulk-delete machinery; the owner reviews content before go-live (PLAN-2.md, R49).
 - The admin is Dutch, with roles: administrator (2FA required; can create other administrators and editors) and editors

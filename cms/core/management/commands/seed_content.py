@@ -48,11 +48,6 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--confirm-reset", default="", help="Must equal the database name to proceed.")
-        parser.add_argument(
-            "--sample-events",
-            action="store_true",
-            help="After the reset, also add a few invented calendar activities to try out the calendar.",
-        )
 
     def handle(self, *args, **options):
         # Guards run before any output or database access.
@@ -86,7 +81,6 @@ class Command(BaseCommand):
                 removed = clear_media(Path(settings.MEDIA_ROOT))
                 bootstrap.ensure_base_content()
                 seed.seed_sample_content()
-                samples = seed.seed_sample_events() if options["sample_events"] else 0
                 bootstrap.ensure_initial_admin()
                 call_command("rebuild_references_index", verbosity=0)
         except LockNotAcquired as exc:
@@ -94,5 +88,3 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Reset complete: {removed} media entries removed; site content and initial administrator recreated."
         )
-        if samples:
-            self.stdout.write(f"{samples} invented calendar activities added (--sample-events).")

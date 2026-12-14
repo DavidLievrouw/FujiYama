@@ -249,10 +249,3 @@ class TestSeed:
         assert set(replaced) == {"Gordelexamen", "Vriendjestraining"}
         (friday,) = sessions_between(date(2026, 12, 18), date(2026, 12, 18)).sessions
         assert (friday.status, friday.winning_event_id, friday.start) == (REPLACED, exam.pk, time(19, 30))
-
-    def test_sample_events_are_only_added_on_request(self, home, frozen):
-        assert seed.seed_sample_events() == 4
-        events = CalendarEvent.objects.all()
-        assert {e.date.weekday() for e in events} == {6}
-        assert sum(e.cancelled for e in events) == 1
-        assert sum(e.date < date(2026, 12, 16) for e in events) == 1

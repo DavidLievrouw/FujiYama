@@ -188,31 +188,3 @@ def seed_activities(groups: dict) -> None:
         override.groups.add(*(groups[name] for name in replacement["groups"]))
         override.save()
         override.save_revision()
-
-
-def seed_sample_events() -> int:
-    """Invented activities for trying out the calendar (`--sample-events`), on Sundays around the reset day."""
-    from club_calendar.models import CalendarEvent
-    from training import clock
-    from training.models import TrainingGroup
-    from training.venue import club_venue
-
-    venue = club_venue()
-    today = clock.today()
-    sunday = today + timedelta(days=6 - today.weekday())
-    for weeks, title, category, cancelled, description in content.SAMPLE_EVENTS:
-        event = CalendarEvent(
-            title=title,
-            category=category,
-            date=sunday + timedelta(weeks=weeks),
-            start_time=time(14, 0),
-            end_time=time(17, 0),
-            description=description,
-            cancelled=cancelled,
-            **_location(venue.name, venue.address, venue.map_url),
-        )
-        event.save()
-        event.groups.add(*TrainingGroup.objects.all())
-        event.save()
-        event.save_revision()
-    return len(content.SAMPLE_EVENTS)

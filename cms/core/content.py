@@ -288,15 +288,6 @@ REPLACEMENTS = (
     },
 )
 
-# Invented activities, only with `seed_content --sample-events`: (weeks from the reset day's Sunday, title, category,
-# cancelled, description). Sundays at 14:00 never meet a training.
-SAMPLE_EVENTS = (
-    (-3, "Stage met een gastlesgever", "andere", False, "Een extra training met een gastlesgever."),
-    (5, "Clubstage", "andere", False, "Een namiddag extra training voor alle leden."),
-    (7, "Bezoek aan een tornooi", "andere", True, "Gaat niet door: te weinig inschrijvingen."),
-    (10, "Familiedag", "clubfeest", False, "Ouders, broers en zussen mogen een training meevolgen."),
-)
-
 FAQ = [
     (
         "Wat moet ik meenemen naar een proefles?",
