@@ -29,6 +29,11 @@ class TrainingGroup(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def short_name(self) -> str:
+        """The name without its age part: 'Senioren (12+)' becomes 'Senioren'."""
+        return self.name.split(" (")[0]
+
 
 class ExplicitVenue(models.Model):
     """An optional venue that differs from the club's default. Empty means: use the default."""
@@ -210,6 +215,9 @@ class TrainingPage(CorePage, HeroFields):
         verbose_name_plural = "Training"
 
     def get_context(self, request, *args, **kwargs):
+        from .presentation import training_schedule
+
         context = super().get_context(request, *args, **kwargs)
         context["faq_items"] = FaqItem.objects.all()
+        context["schedule"] = training_schedule()
         return context

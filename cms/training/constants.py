@@ -32,5 +32,18 @@ def format_date(value: date) -> str:
     return f"{WEEKDAY_NAMES[value.weekday()]} {value:%d/%m/%Y}"
 
 
+def format_short_date(value: date) -> str:
+    """'woensdag 16/12', for dates in the coming weeks (R12)."""
+    return f"{WEEKDAY_NAMES[value.weekday()]} {value:%d/%m}"
+
+
 def format_time(value: time) -> str:
     return f"{value:%H:%M}"
+
+
+def format_hours(start: time, end: time | None) -> str:
+    """'19:30 – 21:00', or only the start when the end is unknown (R43).
+
+    No-break spaces and a word joiner keep a range on one line: browsers may break after a dash before a no-break space.
+    """
+    return f"{format_time(start)}\u00a0–\u2060\u00a0{format_time(end)}" if end is not None else format_time(start)

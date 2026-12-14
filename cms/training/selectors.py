@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from . import clock
-from .schedule import ClosureSummary, ResolvedSession, ScheduleData, load_schedule_data, resolve_window
+from .schedule import ClosureSummary, ResolvedSession, ScheduleData, SlotData, load_schedule_data, resolve_window
 
 CHUNK_DAYS = 56
 MAX_CHUNKS = 400  # about 60 years; a guard against pathological data, never reached by real schedules
@@ -124,13 +124,30 @@ def restart_session(group_id: int, now: datetime, *, data: ScheduleData | None =
     closure = _active_closure(data, group_id, today)
     if closure is None:
         return None
-    return _scan(data, group_id, closure.end_date + timedelta(days=1), lambda s: not s.is_cancelled)
+    return restart_after(group_id, closure.end_date, data)
 
 
-def group_statuses(group_ids: list[int], now: datetime | None = None) -> list[GroupStatus]:
+def restart_after(group_id: int, last_closed_day: date, data: ScheduleData) -> ResolvedSession | None:
+    """The first surviving session after a break that ends on `last_closed_day` (R6), also for a future break."""
+    return _scan(data, group_id, last_closed_day + timedelta(days=1), lambda s: not s.is_cancelled)
+
+
+def weekly_slots(data: ScheduleData, group_id: int, on: date) -> list[SlotData]:
+    """The recurring slots of a group that are valid on a date, in weekday and time order."""
+    valid = [
+        s
+        for s in data.slots
+        if s.group_id == group_id and s.valid_from <= on and (s.valid_until is None or on <= s.valid_until)
+    ]
+    return sorted(valid, key=lambda s: (s.weekday, s.start, s.end, s.id or 0))
+
+
+def group_statuses(
+    group_ids: list[int], now: datetime | None = None, *, data: ScheduleData | None = None
+) -> list[GroupStatus]:
     """Current, next and restart for every group, from one load of the data and one captured time."""
     now = now or clock.now()
-    data = load_for_search(now)
+    data = data or load_for_search(now)
     today = clock.local_date(now)
     statuses = []
     for group_id in group_ids:
