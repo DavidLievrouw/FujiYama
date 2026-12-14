@@ -1031,6 +1031,12 @@ section {
   border-left: 4px solid var(--red);
   border-radius: var(--radius);
 }
+/* Some groups still train: neutral instead of red. */
+.notice--limited {
+  background: var(--surface);
+  border-color: var(--line);
+  border-left-color: var(--muted);
+}
 .notice h2 {
   font-size: clamp(1.4rem, 4vw, 1.9rem);
   margin: 0.7rem 0 0.4rem;

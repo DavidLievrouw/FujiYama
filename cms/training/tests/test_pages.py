@@ -107,13 +107,19 @@ class TestTrainingPage:
         )
         exam.groups.add(groups["Junioren"])
         exam.save()
-        body = text(client.get("/training/").content.decode())
+        juniors_off = SessionOverride.objects.create(date=date(2027, 1, 13), kind="cancelled")
+        juniors_off.groups.add(groups["Junioren"])
+        juniors_off.save()
+        html = client.get("/training/").content.decode()
+        body = text(html)
         assert (
             "Geen training Kerstvakantie Geen training van zaterdag 19/12/2026 tot en met vrijdag 08/01/2027." in body
         )
         assert "Hervatting op zaterdag 09/01/2027." in body
-        assert "Gordelexamen Alleen junioren Gordelexamen Zaterdag 16/01/2027, 10:00 – 11:00" in body
-        assert body.index("Kerstvakantie") < body.index("Gordelexamen")
+        assert "Gordelexamen Junioren Gordelexamen Zaterdag 16/01/2027, 10:00 – 11:00" in body
+        assert "Beperkte training Senioren Training voor de senioren Woensdag 13/01/2027" in body
+        assert '<span class="label">Beperkte training</span>' in html
+        assert body.index("Kerstvakantie") < body.index("Beperkte training") < body.index("Gordelexamen")
 
     def test_training_page_shows_the_running_break_as_a_banner(self, client, groups, hours, monkeypatch):
         christmas(groups)

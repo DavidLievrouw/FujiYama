@@ -1,8 +1,8 @@
 {# The breaks that are running today (§4.2c, R6). `breaks` comes from training.presentation. #}
 {% for notice in breaks %}
-<div class="notice">
+<div class="notice{% if not notice.off %} notice--limited{% endif %}">
   <div class="notice-tags">
-    <span class="label label--off">Geen training</span>
+    <span class="label{% if notice.off %} label--off{% endif %}">{{ notice.label }}</span>
     {% if notice.audience %}<span class="label">{{ notice.audience }}</span>{% endif %}
   </div>
   <h2>{{ notice.title }}</h2>

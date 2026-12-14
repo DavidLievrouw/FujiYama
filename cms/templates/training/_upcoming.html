@@ -13,7 +13,7 @@
         <div class="event-date" aria-hidden="true"><b>{{ item.day_number }}</b><span>{{ item.month }}</span></div>
         <div>
           <div class="event-tags">
-            <span class="label{% if item.kind == 'closure' or item.kind == 'cancelled' %} label--off{% endif %}">{{ item.label }}</span>
+            <span class="label{% if item.off %} label--off{% endif %}">{{ item.label }}</span>
             {% if item.audience %}<span class="label">{{ item.audience }}</span>{% endif %}
           </div>
           <h3>{{ item.title }}</h3>

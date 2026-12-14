@@ -23,6 +23,7 @@ CATEGORY_LABELS = {
     ActivityCategory.ANDERE.value: "Activiteit",
 }
 UNKNOWN_NEXT = "Nog geen volgende training bekend."
+LIMITED = "Beperkte training"  # some groups have no training, the others still train
 
 
 @dataclass(frozen=True)
@@ -63,17 +64,20 @@ class BreakNotice:
     period: str
     message: str
     restarts: tuple[str, ...]
-    audience: str
+    audience: str  # the groups that still train during the break, when there are any
+    label: str = "Geen training"
+    off: bool = True  # no training at all: shown in red
 
 
 @dataclass(frozen=True)
 class UpcomingItem:
     day: date
-    kind: str  # "closure", "cancelled", "changed", "replaced" or "hours"
+    kind: str  # "closure", "cancelled", "limited", "changed", "replaced" or "hours"
     label: str
     title: str
     lines: tuple[str, ...]
-    audience: str = ""
+    audience: str = ""  # the groups the item is for, when it is not for everyone
+    off: bool = False  # no training at all: shown in red
 
     @property
     def day_number(self) -> int:
@@ -104,19 +108,53 @@ def _other_venue(location: Venue, default: Venue) -> str:
     return _venue_text(location) if location and location != default else ""
 
 
+def _names(groups: list[Group]) -> str:
+    return " en ".join(g.name for g in groups)
+
+
+def _lower_names(groups: list[Group]) -> str:
+    return " en ".join(g.name.lower() for g in groups)
+
+
 def _audience(group_ids, groups: list[Group], among: set[int] | None = None) -> str:
-    """'Alleen senioren' when an item concerns only some of the groups (R5); empty when it concerns them all."""
+    """The groups an item is for ('Junioren') when it concerns only some of them (R5); empty when it concerns them all.
+
+    Badges always name who an item applies to, never who it leaves out."""
     among = among if among is not None else {g.id for g in groups}
     concerned = [g for g in groups if g.id in group_ids]
     if not concerned or {g.id for g in concerned} >= among:
         return ""
-    return "Alleen " + " en ".join(g.name.lower() for g in concerned)
+    return _names(concerned)
 
 
-def _period(start: date, end: date) -> str:
+def _period(start: date, end: date, closed: list[Group] | None = None) -> str:
+    who = f" voor de {_lower_names(closed)}" if closed else ""
     if start == end:
-        return f"Geen training op {format_date(start)}."
-    return f"Geen training van {format_date(start)} tot en met {format_date(end)}."
+        return f"Geen training{who} op {format_date(start)}."
+    return f"Geen training{who} van {format_date(start)} tot en met {format_date(end)}."
+
+
+def _still_training(closure: ClosureData, groups: list[Group], data: ScheduleData) -> list[Group]:
+    """The groups outside a break that have at least one training during it."""
+    window = resolve_window(data, closure.start_date, closure.end_date)
+    training = {s.group_id for s in window.sessions if s.status != CANCELLED and s.group_id not in closure.group_ids}
+    return [g for g in groups if g.id in training]
+
+
+def _closure_texts(closure: ClosureData, groups: list[Group], data: ScheduleData):
+    """Label, red or not, badge, period line and restart lines of a break, full or for some groups only."""
+    others = _still_training(closure, groups, data)
+    if not others:
+        period = _period(closure.start_date, closure.end_date)
+        return "Geen training", True, "", period, _restart_lines(closure, groups, data)
+    closed = [g for g in groups if g.id in closure.group_ids]
+    return (
+        LIMITED,
+        False,
+        _names(others),
+        _period(closure.start_date, closure.end_date, closed),
+        _restart_lines(closure, groups, data, per_group=True),
+    )
 
 
 def _session_line(session: ResolvedSession) -> str:
@@ -125,15 +163,17 @@ def _session_line(session: ResolvedSession) -> str:
     return f"{session.title}, {when}" if session.status == REPLACED and session.title else when
 
 
-def _restart_lines(closure: ClosureData, groups: list[Group], data: ScheduleData) -> tuple[str, ...]:
-    """One line when every group restarts together; one line per group otherwise (R6)."""
+def _restart_lines(
+    closure: ClosureData, groups: list[Group], data: ScheduleData, *, per_group: bool = False
+) -> tuple[str, ...]:
+    """One line when every group restarts together; one line per group otherwise or on request (R6)."""
     with_slots = {s.group_id for s in data.slots}
     concerned = [g for g in groups if g.id in closure.group_ids and g.id in with_slots]
     restarts = {g.id: restart_after(g.id, closure.end_date, data) for g in concerned}
     days = {r.date if r else None for r in restarts.values()}
-    if not concerned or days == {None}:
+    if not concerned or (days == {None} and not per_group):
         return (UNKNOWN_NEXT,)
-    if len(days) == 1:
+    if len(days) == 1 and not per_group:
         (day,) = days
         return (f"Hervatting op {format_date(day)}.",)
     lines = []
@@ -203,16 +243,21 @@ def build_breaks(groups: list[Group], data: ScheduleData, today: date) -> tuple[
     """A banner for every break that covers today for at least one group (§4.2c)."""
     active = [c for c in data.closures if c.start_date <= today <= c.end_date and c.group_ids]
     active.sort(key=lambda c: (c.start_date, c.end_date, c.title, c.id or 0))
-    return tuple(
-        BreakNotice(
-            title=c.title,
-            period=_period(c.start_date, c.end_date),
-            message=c.public_message,
-            restarts=_restart_lines(c, groups, data),
-            audience=_audience(c.group_ids, groups),
+    notices = []
+    for c in active:
+        label, off, audience, period, restarts = _closure_texts(c, groups, data)
+        notices.append(
+            BreakNotice(
+                title=c.title,
+                period=period,
+                message=c.public_message,
+                restarts=restarts,
+                audience=audience,
+                label=label,
+                off=off,
+            )
         )
-        for c in active
-    )
+    return tuple(notices)
 
 
 def _hours_changes(groups: list[Group], data: ScheduleData, today: date, last: date) -> list[UpcomingItem]:
@@ -253,12 +298,39 @@ def _hours_changes(groups: list[Group], data: ScheduleData, today: date, last: d
     return items
 
 
+def _overlaps(session: ResolvedSession, start, end) -> bool:
+    if session.end is None or end is None:
+        return session.start == start
+    return session.start < end and start < session.end
+
+
+def _limited_item(day, when, title, note, cancelled, still, groups) -> UpcomingItem:
+    """A training that some groups miss while the others train at that time: named after who still trains."""
+    remaining = [g for g in groups if g.id in {s.group_id for s in still}]
+    hours = {(s.start, s.end) for s in still}
+    lines = [f"{when}, {format_hours(*next(iter(hours)))}." if len(hours) == 1 else f"{when}."]
+    lines.append(f"Geen training voor de {_lower_names([g for g in groups if g.id in cancelled])}.")
+    if note:
+        lines.append(note)
+    return UpcomingItem(
+        day=day,
+        kind="limited",
+        label=LIMITED,
+        title=title or f"Training voor de {_lower_names(remaining)}",
+        lines=tuple(lines),
+        audience=_names(remaining),
+    )
+
+
 def _session_items(groups: list[Group], data: ScheduleData, sessions) -> list[UpcomingItem]:
     """Cancelled, changed and replaced trainings; identical ones of several groups become one item."""
     training_groups: dict[date, set[int]] = defaultdict(set)
+    held: dict[date, list[ResolvedSession]] = defaultdict(list)
     merged: dict[tuple, set[int]] = {}
     for session in sessions:
         training_groups[session.date].add(session.group_id)
+        if session.status != CANCELLED:
+            held[session.date].append(session)
         if session.status not in (CANCELLED, CHANGED, REPLACED):
             continue
         key = (
@@ -284,6 +356,10 @@ def _session_items(groups: list[Group], data: ScheduleData, sessions) -> list[Up
         when = _capital(format_date(day))
         venue = _other_venue(location, data.default_venue)
         if status == CANCELLED:
+            still = [s for s in held[day] if s.group_id not in group_ids and _overlaps(s, original_start, original_end)]
+            if still:
+                items.append(_limited_item(day, when, title, note, group_ids, still, groups))
+                continue
             label = "Geannuleerd" if winning_event else "Geen training"
             lines = [f"{when}, normaal {format_hours(original_start, original_end)}."]
             heading = title or "Training gaat niet door"
@@ -307,9 +383,24 @@ def _session_items(groups: list[Group], data: ScheduleData, sessions) -> list[Up
                 title=heading,
                 lines=tuple(lines),
                 audience=_audience(group_ids, groups, among=training_groups[day]),
+                off=status == CANCELLED,
             )
         )
     return items
+
+
+def _closure_item(closure: ClosureData, groups: list[Group], data: ScheduleData) -> UpcomingItem:
+    label, off, audience, period, restarts = _closure_texts(closure, groups, data)
+    message = (closure.public_message,) if closure.public_message else ()
+    return UpcomingItem(
+        day=closure.start_date,
+        kind="closure",
+        label=label,
+        title=closure.title,
+        lines=(period, *message, *restarts),
+        audience=audience,
+        off=off,
+    )
 
 
 def build_upcoming(groups: list[Group], data: ScheduleData, today: date) -> tuple[UpcomingItem, ...]:
@@ -319,18 +410,7 @@ def build_upcoming(groups: list[Group], data: ScheduleData, today: date) -> tupl
     last = today + timedelta(days=UPCOMING_DAYS - 1)
     window = resolve_window(data, today, last)
     closures = [c for c in data.closures if today < c.start_date <= last and c.group_ids]
-    items = [
-        UpcomingItem(
-            day=c.start_date,
-            kind="closure",
-            label="Geen training",
-            title=c.title,
-            lines=(_period(c.start_date, c.end_date), *([c.public_message] if c.public_message else ()))
-            + _restart_lines(c, groups, data),
-            audience=_audience(c.group_ids, groups),
-        )
-        for c in closures
-    ]
+    items = [_closure_item(c, groups, data) for c in closures]
     items += _session_items(groups, data, window.sessions)
     items += _hours_changes(groups, data, today, last)
     order = {"closure": 0, "hours": 1}

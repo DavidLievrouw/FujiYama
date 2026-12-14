@@ -176,12 +176,37 @@ def test_break_banner_shows_the_restart_per_group_when_they_differ():
     )
 
 
-def test_break_banner_for_one_group_and_one_day():
+def test_break_banner_for_one_group_and_one_day_names_who_still_trains():
     day_off = ClosureData(2, "Pedagogische studiedag", date(2026, 12, 16), date(2026, 12, 16), frozenset({JUNIOREN}))
     (notice,) = build_breaks(GROUPS, data(closures=[day_off]), date(2026, 12, 16))
+    assert (notice.label, notice.off, notice.audience) == ("Beperkte training", False, "Senioren")
+    assert notice.period == "Geen training voor de junioren op woensdag 16/12/2026."
+    assert notice.restarts == ("Junioren: hervatting op zaterdag 19/12/2026.",)
+
+
+def test_break_of_one_group_while_the_others_have_no_training_either_stays_red():
+    day_off = ClosureData(2, "Pedagogische studiedag", date(2026, 12, 16), date(2026, 12, 16), frozenset({JUNIOREN}))
+    seniors_off = OverrideData(1, date(2026, 12, 16), frozenset({SENIOREN}), "cancelled")
+    (notice,) = build_breaks(GROUPS, data(closures=[day_off], overrides=[seniors_off]), date(2026, 12, 16))
+    assert (notice.label, notice.off, notice.audience) == ("Geen training", True, "")
     assert notice.period == "Geen training op woensdag 16/12/2026."
-    assert notice.audience == "Alleen junioren"
-    assert notice.restarts == ("Hervatting op zaterdag 19/12/2026.",)
+
+
+def test_upcoming_partial_cancellation_is_limited_training_for_the_groups_that_still_train():
+    wednesday = date(2027, 1, 6)
+    juniors_off = OverrideData(1, wednesday, frozenset({JUNIOREN}), "cancelled", text="De junioren starten op 09/01.")
+    (item,) = build_upcoming(GROUPS, data(overrides=[juniors_off]), TODAY)
+    assert (item.kind, item.label, item.off, item.audience) == ("limited", "Beperkte training", False, "Senioren")
+    assert item.title == "Training voor de senioren"
+    assert item.lines == (
+        "Woensdag 06/01/2027, 19:30\u00a0–\u2060\u00a021:00.",
+        "Geen training voor de junioren.",
+        "De junioren starten op 09/01.",
+    )
+
+    friday_off = OverrideData(1, date(2026, 12, 18), frozenset({SENIOREN}), "cancelled")
+    (only_group,) = build_upcoming(GROUPS, data(overrides=[friday_off]), TODAY)
+    assert (only_group.label, only_group.off, only_group.audience) == ("Geen training", True, "")
 
 
 def test_upcoming_lists_only_deviations_merged_per_group_and_in_date_order():
@@ -195,8 +220,9 @@ def test_upcoming_lists_only_deviations_merged_per_group_and_in_date_order():
         (wednesday, "cancelled", "Geen training", ""),
         (date(2026, 12, 19), "closure", "Geen training", ""),
         (date(2027, 1, 15), "changed", "Ander uur", ""),
-        (saturday, "replaced", "Gordelexamen", "Alleen junioren"),
+        (saturday, "replaced", "Gordelexamen", "Junioren"),
     ]
+    assert [i.off for i in items] == [True, True, False, False]
     assert items[0].title == "Training gaat niet door"
     assert items[0].lines == ("Woensdag 16/12/2026, normaal 19:30\u00a0–\u2060\u00a021:00.", "De sporthal is bezet.")
     assert (items[0].day_number, items[0].month) == (16, "dec")
@@ -232,7 +258,7 @@ def test_upcoming_announces_new_weekly_hours_per_group():
     ]
     (item,) = build_upcoming(GROUPS, data(slots=slots), TODAY)
     assert (item.day, item.kind, item.label, item.title) == (switch, "hours", "Nieuwe uren", "Nieuwe trainingsuren")
-    assert item.audience == "Alleen senioren"
+    assert item.audience == "Senioren"
     assert item.lines == (
         "Vanaf maandag 11/01/2027:",
         "Woensdag 19:30\u00a0–\u2060\u00a021:00",
@@ -245,4 +271,4 @@ def test_upcoming_announces_when_a_group_stops_training():
     slots = [s if s.group_id == SENIOREN else replace(s, valid_until=TODAY) for s in SEED_SLOTS]
     (item,) = build_upcoming(GROUPS, data(slots=slots), TODAY)
     assert item.lines == ("Vanaf dinsdag 15/12/2026:", "Geen vaste trainingen meer.")
-    assert item.audience == "Alleen junioren"
+    assert item.audience == "Junioren"
