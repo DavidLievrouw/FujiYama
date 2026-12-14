@@ -41,6 +41,15 @@ def club_json_ld(context):
     return mark_safe(json.dumps(data, ensure_ascii=False).translate(_SCRIPT_SAFE))  # noqa: S308 - escaped above
 
 
+@register.simple_tag(takes_context=True)
+def events_json_ld(context, events):
+    """schema.org data for the calendar activities shown, organised by the club; safe inside a script element."""
+    club = context["club"]
+    organizer = {"@type": "SportsOrganization", "name": club.club_name, "url": context["site_url"] + "/"}
+    data = [{**event, "organizer": organizer} for event in events]
+    return mark_safe(json.dumps(data, ensure_ascii=False).translate(_SCRIPT_SAFE))  # noqa: S308 - escaped above
+
+
 def _specs(image, widths: list[int], ratio: float | None) -> list[tuple[int, str]]:
     usable = sorted({w for w in widths if w <= image.width}) or [min(widths)]
     return [(w, f"fill-{w}x{round(w / ratio)}" if ratio else f"width-{w}") for w in usable]

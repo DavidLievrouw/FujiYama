@@ -11,7 +11,7 @@ from wagtail.admin.ui.tables import Column
 from wagtail.admin.widgets.button import ListingButton
 from wagtail.permission_policies import ModelPermissionPolicy
 from wagtail.snippets.models import register_snippet
-from wagtail.snippets.views.snippets import CreateView, DeleteView, EditView, SnippetViewSet, SnippetViewSetGroup
+from wagtail.snippets.views.snippets import SnippetViewSet, SnippetViewSetGroup
 
 from . import clock
 from .forms import ClosurePeriodForm, SessionOverrideForm, TrainingSlotForm
@@ -19,7 +19,7 @@ from .models import ClosurePeriod, SessionOverride, TrainingGroup, TrainingSlot
 from .rules import slot_deletion_problems
 from .schedule import load_schedule_data
 from .selectors import group_statuses
-from .views import SerializedPostMixin, change_from_date_view
+from .views import LockedCreateView, LockedDeleteView, LockedEditView, change_from_date_view
 
 
 def _date(value) -> str:
@@ -34,18 +34,6 @@ VENUE_PANEL = MultiFieldPanel(
     [FieldPanel("location_name"), FieldPanel("location_address"), FieldPanel("location_map_url")],
     heading="Andere locatie (alleen invullen als de training niet in de gewone zaal is)",
 )
-
-
-class LockedCreateView(SerializedPostMixin, CreateView):
-    pass
-
-
-class LockedEditView(SerializedPostMixin, EditView):
-    pass
-
-
-class LockedDeleteView(SerializedPostMixin, DeleteView):
-    pass
 
 
 class ScheduleViewSet(SnippetViewSet):

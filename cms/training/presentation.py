@@ -5,12 +5,22 @@ Templates only render these values. Sessions, breaks, restarts and the current/n
 data, so they are tested without a database; `home_hours` and `training_schedule` load that data for a request."""
 
 from collections import defaultdict
-from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from dataclasses import dataclass, replace
+from datetime import date, datetime, time, timedelta
 
 from . import clock
 from .constants import WEEKDAY_NAMES, ActivityCategory, format_date, format_hours, format_short_date
-from .schedule import CANCELLED, CHANGED, REPLACED, ClosureData, ResolvedSession, ScheduleData, resolve_window
+from .schedule import (
+    CANCELLED,
+    CHANGED,
+    REPLACED,
+    SOURCE_EVENT,
+    SOURCE_OVERRIDE,
+    ClosureData,
+    ResolvedSession,
+    ScheduleData,
+    resolve_window,
+)
 from .selectors import GroupStatus, group_statuses, load_for_search, restart_after, weekly_slots
 from .venue import Venue
 
@@ -78,6 +88,10 @@ class UpcomingItem:
     lines: tuple[str, ...]
     audience: str = ""  # the groups the item is for, when it is not for everyone
     off: bool = False  # no training at all: shown in red
+    map_url: str = ""  # a map of another venue than the club's own
+    start: time | None = None  # for sorting in the calendar
+    source: str = ""  # "closure", "override" or "event", for a stable sort in the calendar
+    source_id: int = 0
 
     @property
     def day_number(self) -> int:
@@ -322,8 +336,11 @@ def _limited_item(day, when, title, note, cancelled, still, groups) -> UpcomingI
     )
 
 
-def _session_items(groups: list[Group], data: ScheduleData, sessions) -> list[UpcomingItem]:
-    """Cancelled, changed and replaced trainings; identical ones of several groups become one item."""
+def session_items(groups: list[Group], data: ScheduleData, sessions, include=None) -> list[UpcomingItem]:
+    """Cancelled, changed and replaced trainings; identical ones of several groups become one item.
+
+    `include` limits which sessions get an item (the calendar shows only visible one-off changes); all sessions still
+    count to know which groups train that day."""
     training_groups: dict[date, set[int]] = defaultdict(set)
     held: dict[date, list[ResolvedSession]] = defaultdict(list)
     merged: dict[tuple, set[int]] = {}
@@ -331,7 +348,7 @@ def _session_items(groups: list[Group], data: ScheduleData, sessions) -> list[Up
         training_groups[session.date].add(session.group_id)
         if session.status != CANCELLED:
             held[session.date].append(session)
-        if session.status not in (CANCELLED, CHANGED, REPLACED):
+        if session.status not in (CANCELLED, CHANGED, REPLACED) or (include is not None and not include(session)):
             continue
         key = (
             session.date,
@@ -358,7 +375,14 @@ def _session_items(groups: list[Group], data: ScheduleData, sessions) -> list[Up
         if status == CANCELLED:
             still = [s for s in held[day] if s.group_id not in group_ids and _overlaps(s, original_start, original_end)]
             if still:
-                items.append(_limited_item(day, when, title, note, group_ids, still, groups))
+                items.append(
+                    replace(
+                        _limited_item(day, when, title, note, group_ids, still, groups),
+                        start=original_start,
+                        source=SOURCE_OVERRIDE,
+                        source_id=key[10] or 0,
+                    )
+                )
                 continue
             label = "Geannuleerd" if winning_event else "Geen training"
             lines = [f"{when}, normaal {format_hours(original_start, original_end)}."]
@@ -384,12 +408,16 @@ def _session_items(groups: list[Group], data: ScheduleData, sessions) -> list[Up
                 lines=tuple(lines),
                 audience=_audience(group_ids, groups, among=training_groups[day]),
                 off=status == CANCELLED,
+                map_url=location.map_url if venue and status != CANCELLED else "",
+                start=original_start if status == CANCELLED else start,
+                source=SOURCE_EVENT if winning_event else SOURCE_OVERRIDE,
+                source_id=(key[11] if winning_event else key[10]) or 0,
             )
         )
     return items
 
 
-def _closure_item(closure: ClosureData, groups: list[Group], data: ScheduleData) -> UpcomingItem:
+def closure_item(closure: ClosureData, groups: list[Group], data: ScheduleData) -> UpcomingItem:
     label, off, audience, period, restarts = _closure_texts(closure, groups, data)
     message = (closure.public_message,) if closure.public_message else ()
     return UpcomingItem(
@@ -400,6 +428,8 @@ def _closure_item(closure: ClosureData, groups: list[Group], data: ScheduleData)
         lines=(period, *message, *restarts),
         audience=audience,
         off=off,
+        source="closure",
+        source_id=closure.id or 0,
     )
 
 
@@ -410,14 +440,14 @@ def build_upcoming(groups: list[Group], data: ScheduleData, today: date) -> tupl
     last = today + timedelta(days=UPCOMING_DAYS - 1)
     window = resolve_window(data, today, last)
     closures = [c for c in data.closures if today < c.start_date <= last and c.group_ids]
-    items = [_closure_item(c, groups, data) for c in closures]
-    items += _session_items(groups, data, window.sessions)
+    items = [closure_item(c, groups, data) for c in closures]
+    items += session_items(groups, data, window.sessions)
     items += _hours_changes(groups, data, today, last)
     order = {"closure": 0, "hours": 1}
     return tuple(sorted(items, key=lambda i: (i.day, order.get(i.kind, 2), i.title, i.lines)))
 
 
-def _groups() -> list[Group]:
+def load_groups() -> list[Group]:
     from .models import TrainingGroup
 
     return [Group(g.pk, g.short_name, g.age_label, g.note) for g in TrainingGroup.objects.all()]
@@ -426,7 +456,7 @@ def _groups() -> list[Group]:
 def home_hours(now: datetime | None = None) -> tuple[GroupHours, ...]:
     """The home page's weekly table with the current, next or restart line per group."""
     now = now or clock.now()
-    groups = _groups()
+    groups = load_groups()
     data = load_for_search(now)
     statuses = {s.group_id: s for s in group_statuses([g.id for g in groups], now, data=data)}
     return build_weekly_hours(groups, data, clock.local_date(now), statuses)
@@ -436,7 +466,7 @@ def training_schedule(now: datetime | None = None) -> TrainingSchedule:
     """Everything the Training page shows about the schedule, from one load of the data."""
     now = now or clock.now()
     today = clock.local_date(now)
-    groups = _groups()
+    groups = load_groups()
     data = load_for_search(now)
     return TrainingSchedule(
         hours=build_weekly_hours(groups, data, today),

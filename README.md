@@ -43,10 +43,12 @@ docker compose --env-file .env.local -f docker-compose.local.yml up --build
   (`INITIAL_ADMIN_EMAIL`/`INITIAL_ADMIN_PASSWORD` from `.env.local`; a password change is forced at first login).
 - Stop: `docker compose --env-file .env.local -f docker-compose.local.yml down` (add `-v` to delete the media volume).
 - Fill the site with the initial content (club facts, page texts, trainers, FAQ, seed images, the baseline training
-  hours starting on the seeding day and the Christmas break 19/12–02/01 that has not ended yet, with the juniors restarting on 09/01). This is a **full
+  hours starting on the seeding day and the Christmas break 19/12–02/01 that has not ended yet, with the juniors restarting on 09/01,
+  and the club's real calendar activities). This is a **full
   reset** of all site application data, including accounts and messages, so use it on a fresh or disposable database:
   `docker exec fuji-yama-local-cms python manage.py seed_content --confirm-reset=fujiyama`. In production it also needs
-  `ALLOW_DESTRUCTIVE_RESET=yes` for that single run; stop the site services and take a backup first.
+  `ALLOW_DESTRUCTIVE_RESET=yes` for that single run; stop the site services and take a backup first. Add
+  `--sample-events` to the same reset to also create a few invented calendar activities for testing (delete them by hand).
 
 ### Contact form and e-mail
 

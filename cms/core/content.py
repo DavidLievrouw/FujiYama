@@ -221,6 +221,82 @@ CHRISTMAS_BREAK = {
     "late_restarts": {"Junioren (6+)": (1, 9)},
 }
 
+# Real club activities announced by the club, with their actual dates. "venue" None means the club's own venue.
+EXAM_VENUE = {
+    "name": "Basisschool Sint-Laurens WOW",
+    "address": "Wachtebeke-Dorp 21, 9185 Lochristi (Wachtebeke)",
+    "map_url": "https://www.google.com/maps/search/?api=1&query=Wachtebeke-Dorp+21+9185+Wachtebeke",
+}
+ACTIVITIES = (
+    {
+        "title": "Gordelexamen",
+        "category": "gordelexamen",
+        "date": "2026-12-18",
+        "start": "19:30",
+        "venue": EXAM_VENUE,
+        "description": (
+            "Kom vanaf 19:30: het examen begint stipt om 20:00. Trouwe supporters zijn meer dan welkom. Alle "
+            "junioren zijn woensdag nog steeds welkom om mee te trainen."
+        ),
+    },
+    {
+        "title": "Nieuwjaarsreceptie",
+        "category": "clubfeest",
+        "date": "2027-01-09",
+        "start": "11:00",
+        "venue": None,
+        "description": (
+            "Na de training nodigen we alle leden, mama's, papa's en trouwe supporters uit om te klinken op het "
+            "nieuwe jaar met een hapje en een drankje!"
+        ),
+    },
+    {
+        "title": "Eetfestijn",
+        "category": "clubfeest",
+        "date": "2027-03-13",
+        "start": "18:00",
+        "venue": None,
+        "description": "Onze jaarlijkse BBQ. Meer info volgt later, maar hou deze datum alvast vrij in de agenda.",
+    },
+)
+
+# Trainings that an activity replaces. Without times the training keeps its hours; the exam starts earlier, so the
+# replacement takes the activity's start and the activity itself is shown (R4).
+REPLACEMENTS = (
+    {
+        "date": "2026-12-18",
+        "groups": ("Senioren (12+)",),
+        "category": "gordelexamen",
+        "title": "Gordelexamen",
+        "start": "19:30",
+        "end": "21:30",
+        "venue": EXAM_VENUE,
+        "text": "",
+    },
+    {
+        "date": "2027-02-20",
+        "groups": ("Senioren (12+)", "Junioren (6+)"),
+        "category": "open_training",
+        "title": "Vriendjestraining",
+        "start": None,
+        "end": None,
+        "venue": None,
+        "text": (
+            "Ga alvast op zoek naar een vriendje of vriendinnetje dat samen met jou een training wil meevolgen. Meer "
+            "info volgt later."
+        ),
+    },
+)
+
+# Invented activities, only with `seed_content --sample-events`: (weeks from the reset day's Sunday, title, category,
+# cancelled, description). Sundays at 14:00 never meet a training.
+SAMPLE_EVENTS = (
+    (-3, "Stage met een gastlesgever", "andere", False, "Een extra training met een gastlesgever."),
+    (5, "Clubstage", "andere", False, "Een namiddag extra training voor alle leden."),
+    (7, "Bezoek aan een tornooi", "andere", True, "Gaat niet door: te weinig inschrijvingen."),
+    (10, "Familiedag", "clubfeest", False, "Ouders, broers en zussen mogen een training meevolgen."),
+)
+
 FAQ = [
     (
         "Wat moet ik meenemen naar een proefles?",

@@ -16,7 +16,7 @@ SEED_CLUB_INFORMATION = {
     "venue_name": "Vrije Basisschool Sint-Laurens",
     "street": "Dr. Jules Persynplein 5",
     "postal_code": "9185",
-    "city": "Wachtebeke",
+    "city": "Lochristi (Wachtebeke)",  # Wachtebeke merged into Lochristi but kept its postcode
     "map_url": "https://www.google.com/maps/search/?api=1&query=Dr.+Jules+Persynplein+5+9185+Wachtebeke",
     "share_image_alt": "De berg Fuji boven de wolken",
 }

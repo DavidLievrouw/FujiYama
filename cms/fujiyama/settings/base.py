@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "club_calendar",
     "contact",
     "wagtail.contrib.redirects",
+    "wagtail.contrib.routable_page",
     "wagtail.contrib.settings",
     "wagtail.sites",
     "wagtail.users",

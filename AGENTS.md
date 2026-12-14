@@ -37,7 +37,7 @@
 - Visible text, page titles, URLs, admin labels and help texts are Dutch. Dates `dd/MM/yyyy`, 24 h time, Monday first.
 - Dutch terms: *trainingsuren*, *proefles* (three free trial lessons), *Senioren (12+)* and *Junioren (6+)*,
   *gordelexamen*, *vriendjestraining/open training*, *geen training*.
-- Club facts (location Vrije Basisschool Sint-Laurens, Dr. Jules Persynplein 5, 9185 Wachtebeke; trainer names;
+- Club facts (location Vrije Basisschool Sint-Laurens, Dr. Jules Persynplein 5, 9185 Lochristi (Wachtebeke); trainer names;
   contact details) are content, kept in one place, never hard-coded in several templates.
 - In the mock-up, sample data (calendar, FAQ, history text) stays clearly marked as sample. In phase 2 the CMS has no
   sample flag or badge: seeded content is ordinary content that editors or the administrator edit or delete.
@@ -229,3 +229,18 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
 - **M4 – Wagtail account internals:** `AccountView.post` renders `self.template_name` directly (make it a property to
   switch templates); the admin sidebar always includes search, so a menu-less page extends `wagtailadmin/admin_base.html`.
   A test `Client` in `manage.py shell` has no `response.context` unless `setup_test_environment()` runs first.
+- **M5 – calendar engine:** an activity takes over only a REPLACED session with the same group *and* the same start.
+  An activity that starts earlier than the training it replaces (exam 19:30, training 20:00) needs a replacement override
+  with explicit times equal to the activity's start, otherwise both show. The calendar shows an override only when its
+  `calendar_source` is "override"; one taken over by an activity appears once, as the activity.
+- **M5 – Wagtail/Django:** `@path`/`@re_path` routes need `wagtail.contrib.routable_page` in `INSTALLED_APPS`.
+  Django's Dutch required message is "Dit is een verplicht veld.": a required M2M field never reaches our own
+  "Kies minstens één groep." (only crafted posts or restored revisions do). Keep keyword names of test helpers distinct
+  from model fields (`groups=` clashed).
+- **M5 – CSS/browser checks:** the global `section { padding: 4.5rem 0 }` also hits nested sections (each calendar month
+  got huge gaps): reset it on nested sections. The strict CSP blocks Playwright's `add_style_tag`; hide the sticky CTA
+  with `page.evaluate(...)` instead. `canonical_url` drops the query string, so `?maanden=` views canonicalise to
+  `/kalender/`.
+- **M5 – content:** Wachtebeke merged into Lochristi but kept postcode 9185: addresses read "9185 Lochristi
+  (Wachtebeke)". Real club events and replacements live in `core/content.py` (`ACTIVITIES`, `REPLACEMENTS`); seeding
+  skips replacements already in the past.

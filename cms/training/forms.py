@@ -1,24 +1,26 @@
 """Admin forms of the training schedule. They run the rules of `rules.py` on the server, so crafted posts, edits,
 restores and the "Wijzig vanaf datum" action are all held to the same standard (R30, §9c.5)."""
 
-from datetime import date
+from dataclasses import replace
+from datetime import date, timedelta
 
 from django import forms
 from wagtail.admin.forms import WagtailAdminModelForm
 from wagtail.admin.widgets import AdminDateInput, AdminTimeInput
 
 from . import clock
-from .constants import WEEKDAY_CHOICES, format_date
+from .constants import WEEKDAY_CHOICES, OverrideKind, format_date
 from .models import TrainingGroup
 from .rules import (
     Problem,
+    ambiguous_event_problems,
     change_from_date_problems,
     closure_problems,
     override_problems,
     slot_problems,
     training_dates,
 )
-from .schedule import ClosureData, OverrideData, SlotData, load_schedule_data
+from .schedule import ClosureData, OverrideData, ScheduleData, SlotData, load_schedule_data
 from .venue import Venue
 
 
@@ -48,6 +50,11 @@ def _slot_from(cleaned: dict, pk: int | None) -> SlotData:
     )
 
 
+def replaced_dates(data: ScheduleData) -> list[date]:
+    """The days on which a weekly-hours change can move a replacement onto the start time of an activity."""
+    return [o.date for o in data.overrides if o.kind == OverrideKind.REPLACED]
+
+
 SLOT_FIELDS = ("group", "weekday", "start_time", "end_time", "valid_from")
 
 
@@ -61,10 +68,10 @@ class TrainingSlotForm(WagtailAdminModelForm):
         others = [s for s in data.slots if s.id != pk]
         old = next((s for s in data.slots if s.id == pk), None)
         new = _slot_from(cleaned, pk)
-        report(
-            self,
-            slot_problems(new, old, others=others, overrides=data.overrides, now=clock.now()),
-        )
+        problems = slot_problems(new, old, others=others, overrides=data.overrides, now=clock.now())
+        if not problems:
+            problems = ambiguous_event_problems(replace(data, slots=(*others, new)), replaced_dates(data))
+        report(self, problems)
         return cleaned
 
 
@@ -138,10 +145,13 @@ class SessionOverrideForm(WagtailAdminModelForm):
             category=cleaned.get("category", ""),
             title=cleaned.get("title", ""),
         )
-        report(
-            self,
-            override_problems(new, slots=data.slots, closures=data.closures, has_venue=_venue(cleaned) is not None),
+        problems = override_problems(
+            new, slots=data.slots, closures=data.closures, has_venue=_venue(cleaned) is not None
         )
+        if not problems:
+            others = tuple(o for o in data.overrides if o.id != new.id)
+            problems = ambiguous_event_problems(replace(data, overrides=(*others, new)), [new.date])
+        report(self, problems)
         return cleaned
 
 
@@ -184,10 +194,12 @@ class ChangeFromDateForm(forms.Form):
             venue=old.venue,
         )
         others = [s for s in data.slots if s.id != old.id]
-        report(
-            self,
-            change_from_date_problems(
-                old, new, cleaned["effective_date"], others=others, overrides=data.overrides, now=clock.now()
-            ),
+        effective = cleaned["effective_date"]
+        problems = change_from_date_problems(
+            old, new, effective, others=others, overrides=data.overrides, now=clock.now()
         )
+        if not problems:
+            ended = replace(old, valid_until=effective - timedelta(days=1))
+            problems = ambiguous_event_problems(replace(data, slots=(*others, ended, new)), replaced_dates(data))
+        report(self, problems)
         return cleaned

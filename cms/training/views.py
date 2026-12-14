@@ -11,6 +11,7 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from wagtail.models import Site
+from wagtail.snippets.views.snippets import CreateView, DeleteView, EditView
 
 from .forms import ChangeFromDateForm
 from .models import TrainingSlot
@@ -33,6 +34,18 @@ class SerializedPostMixin:
             return super().dispatch(request, *args, **kwargs)
         with serialized_changes():
             return super().dispatch(request, *args, **kwargs)
+
+
+class LockedCreateView(SerializedPostMixin, CreateView):
+    pass
+
+
+class LockedEditView(SerializedPostMixin, EditView):
+    pass
+
+
+class LockedDeleteView(SerializedPostMixin, DeleteView):
+    pass
 
 
 def apply_change_from_date(slot: TrainingSlot, cleaned: dict, user) -> TrainingSlot:

@@ -22,8 +22,8 @@ DEFAULT_TRAINING_GROUPS = (
     },
 )
 
-# Model permissions of the editors (about 4-5 accounts): content, trainers, FAQ, training schedule, club information,
-# messages. The two training groups can only be edited, never added or deleted (R50).
+# Model permissions of the editors (about 4-5 accounts): content, trainers, FAQ, training schedule, calendar, club
+# information, messages. The two training groups can only be edited, never added or deleted (R50).
 EDITOR_MODEL_PERMISSIONS = {
     ("core", "trainer"): ("add", "change", "delete", "view"),
     ("training", "faqitem"): ("add", "change", "delete", "view"),
@@ -31,6 +31,7 @@ EDITOR_MODEL_PERMISSIONS = {
     ("training", "closureperiod"): ("add", "change", "delete", "view"),
     ("training", "sessionoverride"): ("add", "change", "delete", "view"),
     ("training", "traininggroup"): ("change", "view"),
+    ("club_calendar", "calendarevent"): ("add", "change", "delete", "view"),
     ("core", "clubinformation"): ("change",),
     ("contact", "contactmessage"): ("view", "change"),
 }

@@ -9,17 +9,7 @@
     {% if schedule.upcoming %}
     <ul class="events">
       {% for item in schedule.upcoming %}
-      <li class="event">
-        <div class="event-date" aria-hidden="true"><b>{{ item.day_number }}</b><span>{{ item.month }}</span></div>
-        <div>
-          <div class="event-tags">
-            <span class="label{% if item.off %} label--off{% endif %}">{{ item.label }}</span>
-            {% if item.audience %}<span class="label">{{ item.audience }}</span>{% endif %}
-          </div>
-          <h3>{{ item.title }}</h3>
-          {% for line in item.lines %}<p>{{ line }}</p>{% endfor %}
-        </div>
-      </li>
+      {% include "training/_event_item.html" %}
       {% endfor %}
     </ul>
     {% else %}

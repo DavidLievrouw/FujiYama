@@ -1,0 +1,7 @@
+{% extends "errors/base_error.html" %}
+{# A calendar address with a value that does not exist (?maanden, ?maand): HTTP 400 with a way back (§9c.4). #}
+{% block error_title %}Ongeldige kalenderkeuze{% endblock %}
+{% block error_code %}Fout 400{% endblock %}
+{% block error_heading %}Ongeldige kalenderkeuze{% endblock %}
+{% block error_text %}{{ message }}{% endblock %}
+{% block error_link %}<a class="btn" href="{{ page.url }}">Naar de kalender</a>{% endblock %}

@@ -587,17 +587,46 @@ and 1440 px for the normal state, "Nu training" (16/12 20:00) and the running br
 clock: no overflow, no console errors; the first-login flow in the browser at 390 and 1440 px. Not verified:
 Lighthouse (M6). Pitfalls are recorded in `AGENTS.md` (entries marked M4).
 
-### Handover to the next agent (state after M4)
+**Status (M5):** M5 implemented on branch `m5-calendar` (branched from `m4-training-home`), **awaiting the owner's
+review**. Built: `CalendarEvent` (`club_calendar/0002`: title, category, one date, required start, optional later end,
+"Voor wie?", stored venue prefilled from the club venue, description, "Zichtbaar op de website", "Geannuleerd",
+revisions) with a top-level admin menu "Kalender" (editors: add/change/delete/view; serialized writes like the
+schedule). `training/events.py` now feeds visible events to the engine (R4). Validation (`training/rules.py`):
+`event_problems` (groups, end after start, DST gap) and `ambiguous_event_problems` (§9c.5: two visible activities may
+not take over the same replaced training), checked from the activity form and from the slot, override and "Wijzig
+vanaf datum" forms. `CalendarPage` is routable: `/kalender/` (today to the end of next month; `?maanden=1..12`, "Toon
+meer" adds a month and jumps to it; other values: Dutch 400 with a link back), `?maand=YYYY-MM` (the no-JS selector)
+redirects to `/kalender/YYYY/MM/` (any valid month renders, also past ones = archive; invalid month: 404). Entries
+(`club_calendar/presentation.py`): closures first in every month they overlap with their full range and restarts
+(R32, R51), then activities and visible one-off changes sorted by date, start, title, source (an activity that takes
+over a replacement is shown once, as the activity). Activities show "Geannuleerd" (R33) or their category, the
+badge of the groups when not for everyone, the venue name, and the full address plus a map link when it is not the
+club venue. Event JSON-LD (escaped, Brussels offset). The item markup is the shared partial
+`training/_event_item.html`. Seed (real club data, owner-supplied): Gordelexamen vr 18/12/2026 19:30 at Basisschool
+Sint-Laurens WOW, Wachtebeke-Dorp 21, 9185 Lochristi (Wachtebeke), for both groups, plus a seniors' replacement of
+that Friday's training (19:30–21:30) so the exam takes over the training; Nieuwjaarsreceptie za 09/01/2027 11:00
+(after the training, club venue); Vriendjestraining za 20/02/2027 as a replacement of the Saturday training for both
+groups; Eetfestijn ("onze jaarlijkse BBQ") za 13/03/2027 18:00 (start time provisional). The club city is now
+"Lochristi (Wachtebeke)". `--sample-events` adds four invented Sunday activities (one past, one cancelled).
+Design choices (to confirm): the month heading/selector use full month names; the upcoming view has a "previous
+month" link only when older entries exist; selector from the earliest entry to 12 months ahead; activities always
+name the venue; the event admin form's "Voor wie?" is required with all groups ticked by default.
+Verified in M5: `ruff` clean, `makemigrations --check` clean, `pytest` 321 passed and 1 skipped (46 new calendar tests), local stack rebuilt and
+reseeded, `/kalender/`, `?maanden=3`, a month page and the Training page at 390 and 1440 px, 400/404/redirect
+statuses, strict CSP unchanged, the admin list/add form and a Dutch validation error. Not verified: Lighthouse (M6).
+Pitfalls are recorded in `AGENTS.md` (entries marked M5).
 
-Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M4 entry before debugging), this plan
+### Handover to the next agent (state after M5)
+
+Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M5 entry before debugging), this plan
 (§8 milestones, R58 workflow, §9b, §9c), `README.md` (commands). Work one milestone at a time and stop for the owner's
 OK at the end (R58).
 
 **Git state**
-- M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home` (each
-  branched from the previous one, commits on top). M1–M4 are pushed and approved. Unless the owner says they were
-  merged, branch M5 from the M4 branch:
-  `git checkout -b m5-calendar` (name per R58). Never merge, push to production or deploy; push only when asked.
+- M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home`, M5 on `m5-calendar`
+  (each branched from the previous one, commits on top). M1–M4 are pushed and approved; M5 awaits the owner's review.
+  After approval, unless the owner says they were merged, branch M6 from the M5 branch:
+  `git checkout -b m6-hardening` (name per R58). Never merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
 
@@ -606,38 +635,39 @@ OK at the end (R58).
   there from scratch with new random secrets (the owner's other machine has its own). MariaDB container `mariadb` has
   databases `fujiyama` and `fujiyama_test` and user `fujiyama@%`; the password is in `.env.local` (git-ignored; never
   print or commit it). `.env.local.example` lists every variable.
-- The local stack runs the M4 build and was reseeded with `seed_content --confirm-reset=fujiyama` (admin =
-  `INITIAL_ADMIN_EMAIL`; slots start on the seeding day; Kerstvakantie 19/12/2026–02/01/2027, juniors cancelled 06/01/2027). Rebuild after code
+- The local stack runs the M5 build and was reseeded with `seed_content --confirm-reset=fujiyama` (admin =
+  `INITIAL_ADMIN_EMAIL`; slots start on the seeding day; Kerstvakantie 19/12/2026–02/01/2027, juniors cancelled 06/01/2027, the real activities of the M5 status). Rebuild after code
   changes with `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`. Mail goes to Mailpit at
   <http://localhost:8025>.
-- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (275 pass, 1 skipped, about 4 minutes),
+- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (321 pass, 1 skipped, about 4.5 minutes),
   `uv run ruff check .`, `uv run ruff format --check .`.
 
 **Code map (`cms/`)**
 - `core/`: `models.py` (user, `HomePage` incl. the hours kicker/heading, `AboutPage`, `HomeCard`, `Trainer`,
   `ClubPhone`, `DojoKunLine`, the site settings `ClubInformation` and `TechnicalSettings`, abstract `CorePage`),
   `bootstrap.py` (idempotent start-up, editor permissions), `content.py` (Dutch seed texts, baseline `TRAINING_SLOTS`,
-  `CHRISTMAS_BREAK`), `club.py` (menu and club facts), `phone.py`, `seed.py`, `forms.py` (image limits), `jobs.py`,
+  `CHRISTMAS_BREAK`, `ACTIVITIES`, `REPLACEMENTS`, `SAMPLE_EVENTS`), `club.py` (menu and club facts), `phone.py`, `seed.py`, `forms.py` (image limits), `jobs.py`,
   `wagtail_hooks.py` (R46 guards, snippet viewsets, 2FA), `context_processors.py`, `templatetags/site.py` (`picture`,
-  `club_json_ld`).
+  `club_json_ld`, `events_json_ld`).
 - `contact/`: `models.py`, `forms.py`, `views.py`, `notifications.py`, `wagtail_hooks.py` ("Berichten").
 - `training/`: `models.py` (groups, FAQ, `TrainingPage`, slots, closures, overrides), `schedule.py` (the engine: pure
   `resolve_window`, `load_schedule_data`, `sessions_between`), `selectors.py` (current/next/restart per group,
   `weekly_slots`, `restart_after`), `presentation.py` (view data for the home page and the Training page), `rules.py`
   (all validation, returns Dutch `Problem`s), `forms.py`, `views.py` (serialized writes, "Wijzig vanaf datum"),
   `wagtail_hooks.py` (viewsets, delete protection, dashboard warning), `clock.py` (the only place that reads the time;
-  tests patch `training.clock.now`), `venue.py` (club default venue), `events.py` (R4 seam), `constants.py` (weekday
-  names, categories, `format_date`/`format_short_date`/`format_time`/`format_hours`). `club_calendar/` (`CalendarPage`,
-  hero only).
+  tests patch `training.clock.now`), `venue.py` (club default venue), `events.py` (visible activities for the engine, R4), `constants.py` (weekday
+  names, categories, `format_date`/`format_short_date`/`format_time`/`format_hours`). `club_calendar/`: `models.py`
+  (`CalendarEvent`, routable `CalendarPage`), `presentation.py` (calendar view data, reuses
+  `training.presentation.session_items`/`closure_item`), `forms.py`, `wagtail_hooks.py` ("Kalender").
 - Templates: `templates/{base,core,training,club_calendar,contact,errors}`; the hours partials are
-  `training/_weekly_hours.html`, `_break_banner.html` and `_upcoming.html`. `docker/nginx.conf.template` and
+  `training/_weekly_hours.html`, `_break_banner.html`, `_upcoming.html` and the shared item `_event_item.html`. `docker/nginx.conf.template` and
   `docker/proxy-cms.conf` hold the contact limiting.
 
-**What M5 starts from**
-- The calendar (§5, R35, R41, R51) is M5: add `CalendarEvent`, implement `training/events.py::visible_events_between()`
-  so the engine applies events (R4), and show training closures in the calendar from the same engine (never as manual
-  activities). Reuse `training.constants` formatting and the `.event` markup of the Training page list.
-- Do not recompute hours anywhere else; the home page and the Training page already follow the engine.
+**What M6 starts from**
+- M6 (§8): hardening and quality (headers incl. the admin path, jobs, sitemap, Lighthouse and screenshots at 390/1440 px,
+  simplified admin, resource measurement, README, Dutch editor guide, usability test). Add `/kalender/` month pages to
+  the sitemap only if the owner wants them (ask).
+- Do not recompute hours or calendar entries anywhere else: home, Training and Kalender all follow the engine.
 - Club facts stay in `ClubInformation`/`ClubPhone`; never hard-code them in templates.
 
 **Open items carried over**
@@ -711,8 +741,9 @@ OK at the end (R58).
    - Development uses a local mail catcher, so the flow is testable without a real account.
    - Later option: SMTP can be your mail host, or a free-tier transactional service; we decide when you are ready.
 5. **Location:** ~~school or sports hall?~~ **Answered: option B.** The default location for all trainings and events is
-   "Sporthal Sint-Laurens, Vrije Basisschool Sint-Laurens, Dr. Jules Persynplein 5, 9185 Wachtebeke" (stored once in
-   the site settings, prefilled in every form). In rare cases a slot, override or event can enter another location,
+   "Sporthal Sint-Laurens, Vrije Basisschool Sint-Laurens, Dr. Jules Persynplein 5, 9185 Lochristi (Wachtebeke)" (stored
+   once in the site settings, prefilled in every form; Wachtebeke merged into Lochristi but kept postcode 9185, owner
+   decision during M5). In rare cases a slot, override or event can enter another location,
    which is then shown instead (with a map link). The mock-up's school-only wording on the Training page is adjusted
    to mention the sporthal. A default-location change does not rewrite saved activities/one-offs (R45).
 6. **Closures per group:** ~~needed?~~ **Answered: A.** A closure applies to all groups by default; the editor can

@@ -1,5 +1,50 @@
 {% extends "base.html" %}
+{% load site %}
+
+{% block head_extra %}{% if calendar.events %}<script type="application/ld+json">{% events_json_ld calendar.events %}</script>{% endif %}{% endblock %}
 
 {% block content %}
 {% include "core/_page_hero.html" %}
+
+<section class="calendar">
+  <div class="container">
+    <div class="prose">
+      <nav class="calendar-nav" aria-label="Kalender">
+        <form class="month-picker" method="get" action="{{ page.url }}">
+          <label for="maand">Kies een maand</label>
+          <div class="month-picker-row">
+            <select id="maand" name="maand">
+              {% if calendar.upcoming %}<option value="" disabled selected>Komende activiteiten</option>{% endif %}
+              {% for option in calendar.options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+            </select>
+            <button class="btn btn--ghost" type="submit">Toon</button>
+          </div>
+        </form>
+        <div class="calendar-steps">
+          {% if calendar.previous %}<a class="btn btn--ghost" href="{{ calendar.previous.url }}" rel="prev">← <span class="sr-only">Vorige maand: </span>{{ calendar.previous.label|capfirst }}</a>{% endif %}
+          {% if not calendar.upcoming %}<a class="btn btn--ghost" href="{{ page.url }}">Komende activiteiten</a>{% endif %}
+          {% if calendar.next %}<a class="btn btn--ghost" href="{{ calendar.next.url }}" rel="next"><span class="sr-only">Volgende maand: </span>{{ calendar.next.label|capfirst }} →</a>{% endif %}
+        </div>
+      </nav>
+      <p class="calendar-intro">{{ calendar.intro }}</p>
+
+      {% for month in calendar.months %}
+      <section class="calendar-month" id="{{ month.anchor }}" aria-labelledby="{{ month.anchor }}-titel">
+        <h2 id="{{ month.anchor }}-titel">{{ month.heading|capfirst }}</h2>
+        {% if month.items %}
+        <ul class="events">
+          {% for item in month.items %}
+          {% include "training/_event_item.html" %}
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="panel">Geen activiteiten gepland.</p>
+        {% endif %}
+      </section>
+      {% endfor %}
+
+      {% if calendar.more_url %}<p class="calendar-more"><a class="btn" href="{{ calendar.more_url }}">Toon meer</a></p>{% endif %}
+    </div>
+  </div>
+</section>
 {% endblock %}

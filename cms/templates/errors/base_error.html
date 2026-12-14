@@ -10,7 +10,7 @@
     <span class="eyebrow">{% block error_code %}Fout{% endblock %}</span>
     <h1>{% block error_heading %}Er ging iets mis{% endblock %}</h1>
     <p>{% block error_text %}Probeer het later opnieuw.{% endblock %}</p>
-    <p><a class="btn" href="/">Terug naar Home</a></p>
+    <p>{% block error_link %}<a class="btn" href="/">Terug naar Home</a>{% endblock %}</p>
   </div>
 </div>
 {% endblock %}

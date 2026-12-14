@@ -4,13 +4,23 @@ Every function returns a list of `Problem`s with a Dutch message; the forms turn
 functions work on the plain data classes of `schedule.py`, so the same rules protect create, edit, delete, restore
 and "Wijzig vanaf datum". Nothing here writes to the database."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 
 from . import clock
 from .constants import WEEKDAY_NAMES, OverrideKind, format_date, format_time
-from .schedule import ClosureData, OverrideData, SlotData, instant, is_nonexistent
+from .schedule import (
+    REPLACED,
+    ClosureData,
+    EventData,
+    OverrideData,
+    ScheduleData,
+    SlotData,
+    instant,
+    is_nonexistent,
+    resolve_window,
+)
 
 CATEGORIES_NEEDED = "Kies het soort activiteit."
 
@@ -293,3 +303,42 @@ def training_dates(
         if groups:
             found.append((day, frozenset(groups)))
     return found
+
+
+# --- calendar activities ------------------------------------------------------------------------------------------
+
+
+def event_problems(new: EventData) -> list[Problem]:
+    """One date, a required start and an optional later end on the same date (R40, R43)."""
+    if not new.group_ids:
+        return [Problem("Kies minstens één groep.", "groups")]
+    problems = _times(new.start, new.end, "start_time", "end_time")
+    for field, value in (("start_time", new.start), ("end_time", new.end)):
+        if value is not None and is_nonexistent(new.date, value):
+            problems.append(
+                Problem("Dit uur bestaat die dag niet (overgang naar zomertijd). Kies een ander uur.", field)
+            )
+    return problems
+
+
+def ambiguous_event_problems(data: ScheduleData, dates: Iterable[date]) -> list[Problem]:
+    """§9c.5: at most one visible activity may take over a replaced training for a group (R4). `data` holds the
+    state after the change; `dates` are the days the change can affect."""
+    plain = replace(data, events=())
+    for day in sorted(set(dates)):
+        events = [e for e in data.events if e.date == day]
+        if len(events) < 2:
+            continue
+        for session in resolve_window(plain, day, day).sessions:
+            if session.status != REPLACED:
+                continue
+            matching = [e for e in events if e.start == session.start and session.group_id in e.group_ids]
+            if len(matching) > 1:
+                titles = " en ".join(f"'{e.title}'" for e in sorted(matching, key=lambda e: (e.title, e.id or 0)))
+                return [
+                    Problem(
+                        f"Op {format_date(day)} om {format_time(session.start)} vervangen {titles} dezelfde training. "
+                        "Kies een ander beginuur voor één van die activiteiten, of verberg er één."
+                    )
+                ]
+    return []

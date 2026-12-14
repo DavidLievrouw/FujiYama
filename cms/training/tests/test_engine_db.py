@@ -99,7 +99,7 @@ class TestSeedAndPermissions:
         assert closure.groups.count() == TrainingGroup.objects.count() == 2
         assert closure.revisions.count() == 1
         # The juniors start on 09/01: only their Wednesday 06/01 is cancelled, for them alone.
-        override = SessionOverride.objects.get()
+        override = SessionOverride.objects.get(kind="cancelled")
         assert (override.date, override.kind) == (date(2027, 1, 6), "cancelled")
         assert [g.name for g in override.groups.all()] == ["Junioren (6+)"]
         assert override.text == "De junioren starten het nieuwe jaar op zaterdag 09/01/2027."

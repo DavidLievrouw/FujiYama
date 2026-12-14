@@ -51,7 +51,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--sample-events",
             action="store_true",
-            help="Reserved: sample calendar events arrive with the calendar milestone.",
+            help="After the reset, also add a few invented calendar activities to try out the calendar.",
         )
 
     def handle(self, *args, **options):
@@ -86,6 +86,7 @@ class Command(BaseCommand):
                 removed = clear_media(Path(settings.MEDIA_ROOT))
                 bootstrap.ensure_base_content()
                 seed.seed_sample_content()
+                samples = seed.seed_sample_events() if options["sample_events"] else 0
                 bootstrap.ensure_initial_admin()
                 call_command("rebuild_references_index", verbosity=0)
         except LockNotAcquired as exc:
@@ -93,5 +94,5 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Reset complete: {removed} media entries removed; site content and initial administrator recreated."
         )
-        if options["sample_events"]:
-            self.stdout.write("--sample-events has no effect yet (calendar arrives in a later milestone).")
+        if samples:
+            self.stdout.write(f"{samples} invented calendar activities added (--sample-events).")

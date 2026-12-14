@@ -135,6 +135,84 @@ def seed_sample_content() -> None:
             override.save()
             override.save_revision()
 
+    seed_activities(groups)
+
     info = ClubInformation.objects.get()
     info.share_image = photo("og-image.jpg", PHOTO_TITLES["og-image.jpg"])
     info.save()
+
+
+def _location(name: str, address: str, map_url: str) -> dict:
+    return {"location_name": name, "location_address": address, "location_map_url": map_url}
+
+
+def seed_activities(groups: dict) -> None:
+    """The club's real activities and the trainings they replace. Activities are kept even when past (archive, R31);
+    a replacement in the past is skipped, as history is never invented (R30)."""
+    from club_calendar.models import CalendarEvent
+    from training import clock
+    from training.constants import OverrideKind
+    from training.models import SessionOverride
+    from training.venue import club_venue
+
+    club = club_venue()
+    for activity in content.ACTIVITIES:
+        event = CalendarEvent(
+            title=activity["title"],
+            category=activity["category"],
+            date=date.fromisoformat(activity["date"]),
+            start_time=time.fromisoformat(activity["start"]),
+            description=activity["description"],
+            **_location(**(activity["venue"] or {"name": club.name, "address": club.address, "map_url": club.map_url})),
+        )
+        event.save()
+        event.groups.add(*groups.values())
+        event.save()
+        event.save_revision()
+
+    for replacement in content.REPLACEMENTS:
+        day = date.fromisoformat(replacement["date"])
+        if day < clock.today():
+            continue
+        override = SessionOverride(
+            date=day,
+            kind=OverrideKind.REPLACED,
+            category=replacement["category"],
+            title=replacement["title"],
+            start_time=time.fromisoformat(replacement["start"]) if replacement["start"] else None,
+            end_time=time.fromisoformat(replacement["end"]) if replacement["end"] else None,
+            text=replacement["text"],
+            **(_location(**replacement["venue"]) if replacement["venue"] else {}),
+        )
+        override.save()
+        override.groups.add(*(groups[name] for name in replacement["groups"]))
+        override.save()
+        override.save_revision()
+
+
+def seed_sample_events() -> int:
+    """Invented activities for trying out the calendar (`--sample-events`), on Sundays around the reset day."""
+    from club_calendar.models import CalendarEvent
+    from training import clock
+    from training.models import TrainingGroup
+    from training.venue import club_venue
+
+    venue = club_venue()
+    today = clock.today()
+    sunday = today + timedelta(days=6 - today.weekday())
+    for weeks, title, category, cancelled, description in content.SAMPLE_EVENTS:
+        event = CalendarEvent(
+            title=title,
+            category=category,
+            date=sunday + timedelta(weeks=weeks),
+            start_time=time(14, 0),
+            end_time=time(17, 0),
+            description=description,
+            cancelled=cancelled,
+            **_location(venue.name, venue.address, venue.map_url),
+        )
+        event.save()
+        event.groups.add(*TrainingGroup.objects.all())
+        event.save()
+        event.save_revision()
+    return len(content.SAMPLE_EVENTS)
