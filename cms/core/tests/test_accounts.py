@@ -152,11 +152,30 @@ class TestForcedPasswordChange:
         editor_user.save()
         return editor_user
 
-    def test_admin_pages_redirect_to_the_account_page(self, client, home, temp_user):
+    def test_admin_pages_redirect_to_the_first_login_notice_on_the_account_page(self, client, home, temp_user):
         client.force_login(temp_user)
         response = client.get("/beheer/")
         assert response.status_code == 302
-        assert response["Location"] == reverse("wagtailadmin_account")
+        assert response["Location"] == reverse("wagtailadmin_account") + "#first_login-section"
+
+    def test_account_page_asks_for_an_own_password_above_the_password_fields(self, client, home, temp_user, admin_user):
+        client.force_login(temp_user)
+        body = client.get(reverse("wagtailadmin_account")).content.decode()
+        assert body.index('id="first_login-section"') < body.index('id="password-section"')
+        assert "Je bent aangemeld met een tijdelijk wachtwoord." in body
+        assert "Daarna kun je de rest van het beheer gebruiken." in body
+        assert "tweestapsverificatie" not in body
+
+        admin_user.must_change_password = True
+        admin_user.save()
+        client.force_login(admin_user)
+        body = client.get(reverse("wagtailadmin_account")).content.decode()
+        assert "Daarna stel je de tweestapsverificatie in" in body
+
+    def test_no_first_login_notice_once_the_password_is_changed(self, client, home, editor_user):
+        client.force_login(editor_user)
+        body = client.get(reverse("wagtailadmin_account")).content.decode()
+        assert "first_login-section" not in body and "tijdelijk wachtwoord" not in body
 
     def test_account_page_is_reachable_and_public_pages_unaffected(self, client, home, temp_user):
         client.force_login(temp_user)

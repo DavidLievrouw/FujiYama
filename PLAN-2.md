@@ -878,7 +878,10 @@ R50–R60 are listed in the order they were decided, not numerically.
   Never overwrite existing accounts at ordinary startup. Administrator-assigned temporary passwords require an own
   password change; own changes/e-mail resets clear that flag. Password change precedes initial OTP enrolment/admin
   content. Add the narrowly scoped forced-password-change exception to the verification middleware, avoiding a
-  redirect loop; no other-user action is allowed through this exception.
+  redirect loop; no other-user action is allowed through this exception. While the temporary password is in use,
+  every admin page redirects to the account page at a Dutch "Eerste aanmelding" notice placed right above the
+  password fields, which explains the step and, for administrators, that 2FA enrolment follows (owner request, M4
+  review).
   Without configured SMTP, password-reset URLs explain administrator-assisted reset and never pretend to send mail
   through a dummy backend. With SMTP, retain generic account-identity responses, report expected delivery failures
   securely and do not claim confirmed sending in the public response. Limit reset-mail POSTs separately at
