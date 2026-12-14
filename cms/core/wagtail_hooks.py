@@ -11,7 +11,6 @@ from wagtail_2fa import views as otp_views
 
 from training.models import FaqItem
 
-from .account import FirstLoginPanel
 from .models import CorePage, HomePage, Trainer, User
 
 CORE_PAGE_PROTECTED = "Deze pagina hoort bij de vaste pagina's van de website en kan niet worden {action}."
@@ -114,11 +113,6 @@ class OwnerGuardedDeviceDeleteView(otp_views.DeviceDeleteView):
 def hide_documents_menu(request, menu_items):
     # Wagtail's admin needs the documents app, but the site has no document library (editors upload images only).
     menu_items[:] = [item for item in menu_items if item.name != "documents"]
-
-
-@hooks.register("register_account_settings_panel")
-def first_login_panel(request, user, profile):
-    return FirstLoginPanel(request, user, profile)
 
 
 @hooks.register("register_admin_urls", order=-100)

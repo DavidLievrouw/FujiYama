@@ -152,30 +152,49 @@ class TestForcedPasswordChange:
         editor_user.save()
         return editor_user
 
-    def test_admin_pages_redirect_to_the_first_login_notice_on_the_account_page(self, client, home, temp_user):
+    def test_admin_pages_redirect_to_the_account_page(self, client, home, temp_user):
         client.force_login(temp_user)
         response = client.get("/beheer/")
         assert response.status_code == 302
-        assert response["Location"] == reverse("wagtailadmin_account") + "#first_login-section"
+        assert response["Location"] == reverse("wagtailadmin_account")
 
-    def test_account_page_asks_for_an_own_password_above_the_password_fields(self, client, home, temp_user, admin_user):
+    def test_first_login_page_shows_only_the_password_change(self, client, home, temp_user, admin_user):
         client.force_login(temp_user)
         body = client.get(reverse("wagtailadmin_account")).content.decode()
-        assert body.index('id="first_login-section"') < body.index('id="password-section"')
         assert "Je bent aangemeld met een tijdelijk wachtwoord." in body
         assert "Daarna kun je de rest van het beheer gebruiken." in body
-        assert "tweestapsverificatie" not in body
+        assert set(account_form_data(client)) == {
+            "csrfmiddlewaretoken",
+            "password-old_password",
+            "password-new_password1",
+            "password-new_password2",
+        }
+        for absent in ("wagtail-sidebar", "name_email-section", "tab-notifications", "tab-actions"):
+            assert absent not in body
+        assert reverse("wagtailadmin_logout") in body
 
         admin_user.must_change_password = True
         admin_user.save()
         client.force_login(admin_user)
-        body = client.get(reverse("wagtailadmin_account")).content.decode()
-        assert "Daarna stel je de tweestapsverificatie in" in body
+        assert (
+            "Daarna stel je de tweestapsverificatie in" in client.get(reverse("wagtailadmin_account")).content.decode()
+        )
 
-    def test_no_first_login_notice_once_the_password_is_changed(self, client, home, editor_user):
+    def test_saving_without_a_new_password_says_what_to_fill_in(self, client, home, temp_user):
+        client.force_login(temp_user)
+        response = client.post(reverse("wagtailadmin_account"), account_form_data(client))
+        assert response.status_code == 200
+        body = response.content.decode()
+        assert body.count("Dit is een verplicht veld.") == 3
+        assert "login-form" not in body  # Wagtail hides field errors inside .login .login-form
+        temp_user.refresh_from_db()
+        assert temp_user.must_change_password is True
+
+    def test_normal_account_page_returns_once_the_password_is_changed(self, client, home, editor_user):
         client.force_login(editor_user)
         body = client.get(reverse("wagtailadmin_account")).content.decode()
-        assert "first_login-section" not in body and "tijdelijk wachtwoord" not in body
+        assert "tijdelijk wachtwoord" not in body
+        assert "wagtail-sidebar" in body and "name_email-section" in body
 
     def test_account_page_is_reachable_and_public_pages_unaffected(self, client, home, temp_user):
         client.force_login(temp_user)
@@ -195,6 +214,7 @@ class TestForcedPasswordChange:
         )
         response = client.post(reverse("wagtailadmin_account"), data)
         assert response.status_code == 302
+        assert response["Location"] == reverse("wagtailadmin_home")
         temp_user.refresh_from_db()
         assert temp_user.must_change_password is False
         assert temp_user.check_password(new_password)

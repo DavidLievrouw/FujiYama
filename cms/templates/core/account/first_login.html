@@ -1,0 +1,44 @@
+{% extends "wagtailadmin/admin_base.html" %}
+{% load wagtailadmin_tags %}
+{# First login with a temporary password: only the password change, no menu or other settings (R24). #}
+{% block titletag %}Kies een eigen wachtwoord{% endblock %}
+{% block bodyclass %}login{% endblock %}
+
+{% block furniture %}
+  <main class="content-wrapper" id="main">
+    <h1>Kies een eigen wachtwoord</h1>
+
+    <div class="messages" role="status">
+      {% if messages or password_form.non_field_errors %}
+        <ul>
+          {% for error in password_form.non_field_errors %}<li class="error">{{ error }}</li>{% endfor %}
+          {% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+
+    <div class="help-block help-warning">
+      {% icon name="warning" %}
+      <p>{{ first_login_message }} {{ next_step }}</p>
+    </div>
+
+    <form action="{% url 'wagtailadmin_account' %}" method="post" autocomplete="off" novalidate>
+      {% csrf_token %}
+      {% for field in password_form %}
+        {% formattedfield field %}
+      {% endfor %}
+      <footer class="form-actions">
+        <button type="submit" class="button button-longrunning" data-controller="w-progress"
+                data-action="w-progress#activate" data-w-progress-active-value="Bezig met opslaan…">
+          {% icon name="spinner" %}
+          <em data-w-progress-target="label">Opslaan</em>
+        </button>
+      </footer>
+    </form>
+
+    <form action="{% url 'wagtailadmin_logout' %}" method="post">
+      {% csrf_token %}
+      <button type="submit" class="button button-secondary">Afmelden</button>
+    </form>
+  </main>
+{% endblock %}

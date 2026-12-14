@@ -1,9 +1,7 @@
 from django.conf import settings
 from django.shortcuts import redirect
-from django.urls import Resolver404, resolve, reverse
+from django.urls import Resolver404, resolve
 from wagtail_2fa.middleware import VerifyUserPermissionsMiddleware
-
-from .account import FIRST_LOGIN_PANEL
 
 ADMIN_PREFIX = "/" + settings.ADMIN_PATH
 
@@ -51,7 +49,7 @@ class ForcePasswordChangeMiddleware:
 
     def __call__(self, request):
         if self._must_redirect(request):
-            return redirect(f"{reverse('wagtailadmin_account')}#{FIRST_LOGIN_PANEL}-section")
+            return redirect("wagtailadmin_account")
         previous_hash = self._pending_password_hash(request)
         response = self.get_response(request)
         if previous_hash is not None and response.status_code == 302:

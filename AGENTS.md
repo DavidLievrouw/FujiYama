@@ -215,3 +215,7 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   `.env.local.example` with new random secrets (never print them), create the databases and user as in `README.md`,
   `uv sync`, then `uv run playwright install chromium`. PowerShell's `[IO.File]` resolves relative paths against the
   process directory, not the `cd` location: pass absolute paths.
+- **M4 – account page:** the built-in `account/` URL can only be overridden in the project `urls.py` before the Wagtail
+  include (`GuidedAccountView`). Wagtail's `PasswordChangeForm` makes all three fields optional and its panel binds
+  only when a new password is filled in: an empty save then says "saved". `.login .login-form .w-field__errors` is
+  `display: none`, so a form on a `login`-styled page must not carry the `login-form` class.
