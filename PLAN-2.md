@@ -553,10 +553,11 @@ boundaries, effective-dated changes keeping the past, past corrections, DST 29/0
 stack rebuilt and reseeded, all training admin pages checked in the browser at 1440 px. Not verified: the pages at
 390 px (admin), Lighthouse (M6). Pitfalls are recorded in `AGENTS.md` (entries marked M3).
 
-**Status (M4):** M4 implemented on branch `m4-training-home` (branched from `m3-training-engine`), awaiting the owner's
-review. Built: `training/presentation.py` turns the engine's sessions into view data (`home_hours()`,
-`training_schedule()`); templates only render it. The home page has a "Trainingsuren" section (editable kicker and
-heading, migration `core/0004`) with the weekly table per group from the slots valid today and, per group, one line:
+**Status (M4):** M4 implemented on branch `m4-training-home` (branched from `m3-training-engine`), **approved by the
+owner** on 14/12/2026 and pushed. Built: `training/presentation.py` turns the engine's sessions into view data
+(`home_hours()`, `training_schedule()`); templates only render it. The home page has a "Trainingsuren" section
+(editable kicker and heading, migration `core/0004`) with the weekly table per group from the slots valid today and,
+per group, one line:
 "Nu training – Tot 21:00" while a session runs (R29), "Geen training – Kerstvakantie. Hervatting op zaterdag 09/01,
 10:00 – 11:00." during a break, otherwise "Volgende training Woensdag 16/12, 19:30 – 21:00" (R12), or "Nog geen
 volgende training bekend.". The Training
@@ -577,10 +578,14 @@ Design choices and assumptions (to confirm):
   replacement label uses short category names ("Open training", "Activiteit" for "andere").
 - A running break is only in the banner, not repeated in the list. Sessions inside a break are not listed one by one.
 - Hour ranges never wrap (no-break spaces and a word joiner).
-Verified in M4: `ruff` clean, `makemigrations --check` clean, `pytest` 271 passed (15 pure presentation tests, 7 page
-tests, seed break test), local stack rebuilt and reseeded, Home and Training at 390 and 1440 px for the normal state,
-"Nu training" (16/12 20:00) and the running break (24/12), rendered with a patched clock: no overflow, no console
-errors. Not verified: Lighthouse (M6). Pitfalls are recorded in `AGENTS.md` (entries marked M4).
+Changes from the owner's M4 review: the "Volgende training" boxes on the home page align to the bottom; the real
+Christmas break and restart dates were seeded; partial cancellations became "Beperkte training" with badges naming
+who trains; the first login with a temporary password shows only the password change (security section, R24).
+Verified in M4: `ruff` clean, `makemigrations --check` clean, `pytest` 275 passed and 1 skipped (15 pure presentation
+tests, 7 page tests, seed break test, first-login tests), local stack rebuilt and reseeded, Home and Training at 390
+and 1440 px for the normal state, "Nu training" (16/12 20:00) and the running break (24/12), rendered with a patched
+clock: no overflow, no console errors; the first-login flow in the browser at 390 and 1440 px. Not verified:
+Lighthouse (M6). Pitfalls are recorded in `AGENTS.md` (entries marked M4).
 
 ### Handover to the next agent (state after M4)
 
@@ -590,8 +595,8 @@ OK at the end (R58).
 
 **Git state**
 - M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home` (each
-  branched from the previous one, commits on top). M1 and M2 are pushed; M1–M3 are approved; M4 is committed locally
-  and awaits review. Unless the owner says they were merged, branch M5 from the M4 branch:
+  branched from the previous one, commits on top). M1–M4 are pushed and approved. Unless the owner says they were
+  merged, branch M5 from the M4 branch:
   `git checkout -b m5-calendar` (name per R58). Never merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
@@ -605,7 +610,7 @@ OK at the end (R58).
   `INITIAL_ADMIN_EMAIL`; slots start on the seeding day; Kerstvakantie 19/12/2026–02/01/2027, juniors cancelled 06/01/2027). Rebuild after code
   changes with `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`. Mail goes to Mailpit at
   <http://localhost:8025>.
-- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (271 pass, about 4 minutes),
+- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (275 pass, 1 skipped, about 4 minutes),
   `uv run ruff check .`, `uv run ruff format --check .`.
 
 **Code map (`cms/`)**

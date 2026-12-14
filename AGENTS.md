@@ -219,3 +219,13 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   include (`GuidedAccountView`). Wagtail's `PasswordChangeForm` makes all three fields optional and its panel binds
   only when a new password is filled in: an empty save then says "saved". `.login .login-form .w-field__errors` is
   `display: none`, so a form on a `login`-styled page must not carry the `login-form` class.
+- **M4 – review feedback:** name who an item applies to, not who it leaves out ("Beperkte training – Senioren", not
+  "Geen training – Alleen junioren"); red means "no training at all" only. Admin screens a non-technical editor meets
+  first should offer one action at a time. Before reporting a form done, submit it empty in the browser: test-client
+  checks do not see CSS that hides errors.
+- **M4 – tooling:** if pytest fails at setup with `PermissionError` on `%TEMP%\pytest-of-<user>`, the folder lost its
+  permissions (seen after stopping a running suite): run with `--basetemp=<other folder>` and tell the owner instead of
+  changing ACLs. Do not rebuild the stack or stop a suite mid-run when you need its result; rerun after code changes.
+- **M4 – Wagtail account internals:** `AccountView.post` renders `self.template_name` directly (make it a property to
+  switch templates); the admin sidebar always includes search, so a menu-less page extends `wagtailadmin/admin_base.html`.
+  A test `Client` in `manage.py shell` has no `response.context` unless `setup_test_environment()` runs first.
