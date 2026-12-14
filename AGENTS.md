@@ -201,3 +201,17 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
 - **M3 – local checks:** to look at admin pages without the 2FA/password-change flow, create a session with
   `Client().force_login(user)` plus a throwaway confirmed `TOTPDevice` in `manage.py shell` inside the `cms` container,
   clear `must_change_password`, and pass the session cookie to Playwright. Local data only; reseed resets it.
+- **M4 – presentation layer:** templates never compute hours. `training/presentation.py` turns the engine's sessions
+  into small frozen dataclasses (`home_hours()`, `training_schedule()`) and is tested without a database; the page
+  models only put them in the context. Keep new texts (labels, restart lines) there, not in templates.
+- **M4 – tests:** on a `ParentalManyToManyField` (`ClosurePeriod.groups`) an `.add()` is lost unless `.save()` follows.
+  To see time-dependent states (Nu training, a running break) in the browser, render the page with `training.clock.now`
+  patched in `manage.py shell` inside the container and serve that HTML to Playwright with `page.route` (the handler
+  receives `(route, request)`: do not use a default argument as the second parameter).
+- **M4 – text wrapping:** `format_hours` joins a range with no-break spaces *and* a word joiner (U+2060) after the
+  dash: browsers may break after a dash even before a no-break space. Tests that collapse whitespace (`text()` in
+  `test_pages.py`) strip the word joiner.
+- **M4 – fresh machine:** git-ignored files (`.env.local`, `cms/.venv`) do not travel. Recreate `.env.local` from
+  `.env.local.example` with new random secrets (never print them), create the databases and user as in `README.md`,
+  `uv sync`, then `uv run playwright install chromium`. PowerShell's `[IO.File]` resolves relative paths against the
+  process directory, not the `cd` location: pass absolute paths.

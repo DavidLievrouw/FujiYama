@@ -524,10 +524,11 @@ seeded, contact form to Mailpit, 429 after the burst of 5, forged `X-Limit-Req-S
 Implementation pitfalls found in M2 (Wagtail page validation and permissions, migrations, ruff, nginx dry-run limiting,
 image sizing, shell habits) are recorded in `AGENTS.md` ("Lessons learned", entries marked M2).
 
-**Status (M3):** M3 implemented on branch `m3-training-engine` (branched from `m2-site-settings-pages`), awaiting the
-owner's review. Built: the models `TrainingSlot`, `ClosurePeriod` and `SessionOverride` (migration `0003`), the pure
-engine `training/schedule.py` (`sessions_between`, DST-safe, one function for every consumer), the selectors
-`current_session`, `next_session`, `restart_session` and `group_statuses` (R12, R29), the server-side rules in
+**Status (M3):** M3 implemented on branch `m3-training-engine` (branched from `m2-site-settings-pages`), **approved by
+the owner** (M4 serves as the visible check of the engine). Built: the models `TrainingSlot`, `ClosurePeriod` and
+`SessionOverride` (migration `0003`), the pure engine `training/schedule.py` (`sessions_between`, DST-safe, one function
+for every consumer), the selectors `current_session`, `next_session`, `restart_session` and `group_statuses` (R12, R29),
+the server-side rules in
 `training/rules.py` shared by all admin forms (R5, R6, R30, R38, R44, R45), the admin under *Training* (hours, "Geen
 training", "Training verplaatsen of vervangen", groups), the "Wijzig vanaf datum" action (R30), the fixed groups (R50),
 a dashboard warning when a group has no known next training (R6), the baseline hours in the seed, and the editor
@@ -551,58 +552,86 @@ boundaries, effective-dated changes keeping the past, past corrections, DST 29/0
 stack rebuilt and reseeded, all training admin pages checked in the browser at 1440 px. Not verified: the pages at
 390 px (admin), Lighthouse (M6). Pitfalls are recorded in `AGENTS.md` (entries marked M3).
 
-### Handover to the next agent (state after M3)
+**Status (M4):** M4 implemented on branch `m4-training-home` (branched from `m3-training-engine`), awaiting the owner's
+review. Built: `training/presentation.py` turns the engine's sessions into view data (`home_hours()`,
+`training_schedule()`); templates only render it. The home page has a "Trainingsuren" section (editable kicker and
+heading, migration `core/0004`) with the weekly table per group from the slots valid today and, per group, one line:
+"Nu training – Tot 21:00" while a session runs (R29), "Geen training – Kerstvakantie. Hervatting op zaterdag 09/01,
+10:00 – 11:00." during a break, otherwise "Volgende training Woensdag 16/12, 19:30 – 21:00" (R12), or "Nog geen
+volgende training bekend.". The Training
+page shows a banner for every break that covers today (period, public message, restart date: one line when all groups
+restart together, one per group otherwise), the weekly tables, and "Komende trainingen – Wat is er anders?": only
+deviations in the coming 42 days (breaks that start later, cancelled/changed/replaced trainings merged across groups
+with an "Alleen …" label, new weekly hours from their effective date), or an empty-state line. The seed adds the
+closure "Kerstvakantie" 19/12–08/01 (both inclusive) for both groups, the first one that has not ended yet.
+Design choices and assumptions (to confirm):
+- Home dates are short (`woensdag 16/12`); the Training page uses full dates. Groups are never merged on the home page.
+- The 42-day window, the labels ("Geen training", "Ander uur", "Nieuwe uren", "Geannuleerd", the category name for a
+  replacement) and the seeded public message "Fijne feestdagen en tot in het nieuwe jaar!" are my wording. The
+  replacement label uses short category names ("Open training", "Activiteit" for "andere").
+- A running break is only in the banner, not repeated in the list. Sessions inside a break are not listed one by one.
+- Hour ranges never wrap (no-break spaces and a word joiner).
+Verified in M4: `ruff` clean, `makemigrations --check` clean, `pytest` 271 passed (15 pure presentation tests, 7 page
+tests, seed break test), local stack rebuilt and reseeded, Home and Training at 390 and 1440 px for the normal state,
+"Nu training" (16/12 20:00) and the running break (24/12), rendered with a patched clock: no overflow, no console
+errors. Not verified: Lighthouse (M6). Pitfalls are recorded in `AGENTS.md` (entries marked M4).
 
-Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M3 entry before debugging), this plan
+### Handover to the next agent (state after M4)
+
+Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M4 entry before debugging), this plan
 (§8 milestones, R58 workflow, §9b, §9c), `README.md` (commands). Work one milestone at a time and stop for the owner's
 OK at the end (R58).
 
 **Git state**
-- M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine` (each branched from the previous
-  one, commits on top). M1 and M2 are pushed and approved; M3 is committed locally and awaits review. Unless the owner
-  says they were merged, branch M4 from the M3 branch: `git checkout -b m4-training-home` (name per R58). Never merge,
-  push to production or deploy; push only when asked.
+- M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home` (each
+  branched from the previous one, commits on top). M1 and M2 are pushed; M1–M3 are approved; M4 is committed locally
+  and awaits review. Unless the owner says they were merged, branch M5 from the M4 branch:
+  `git checkout -b m5-calendar` (name per R58). Never merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
 
-**Local environment (this machine; not in git)**
-- MariaDB container `mariadb` has databases `fujiyama` and `fujiyama_test` and user `fujiyama@%`. The password is in
-  `.env.local` (git-ignored; never print or commit it). `.env.local.example` lists every variable.
-- The local stack runs the M3 build and was reseeded with `seed_content --confirm-reset=fujiyama` (admin =
-  `INITIAL_ADMIN_EMAIL`; the seeded slots start on the seeding day). Rebuild after code changes with
-  `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`. Mail goes to Mailpit at
+**Local environment (not in git)**
+- M4 was built on a second development machine: `.env.local`, the MariaDB databases/user and `cms/.venv` were created
+  there from scratch with new random secrets (the owner's other machine has its own). MariaDB container `mariadb` has
+  databases `fujiyama` and `fujiyama_test` and user `fujiyama@%`; the password is in `.env.local` (git-ignored; never
+  print or commit it). `.env.local.example` lists every variable.
+- The local stack runs the M4 build and was reseeded with `seed_content --confirm-reset=fujiyama` (admin =
+  `INITIAL_ADMIN_EMAIL`; slots start on the seeding day; Kerstvakantie 19/12/2026–08/01/2027). Rebuild after code
+  changes with `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`. Mail goes to Mailpit at
   <http://localhost:8025>.
-- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (246 pass, 1 skipped on Windows, about 100
-  s), `uv run ruff check .`, `uv run ruff format --check .`.
+- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (271 pass, about 4 minutes),
+  `uv run ruff check .`, `uv run ruff format --check .`.
 
 **Code map (`cms/`)**
-- `core/`: `models.py` (user, `HomePage`, `AboutPage`, `HomeCard`, `Trainer`, `ClubPhone`, `DojoKunLine`, the site
-  settings `ClubInformation` and `TechnicalSettings`, abstract `CorePage`), `bootstrap.py` (idempotent start-up, editor
-  permissions), `content.py` (Dutch seed texts, baseline `TRAINING_SLOTS`), `club.py` (menu and club facts), `phone.py`,
-  `seed.py`, `forms.py` (image limits), `jobs.py`, `wagtail_hooks.py` (R46 guards, snippet viewsets, 2FA),
-  `context_processors.py`, `templatetags/site.py` (`picture`, `club_json_ld`).
+- `core/`: `models.py` (user, `HomePage` incl. the hours kicker/heading, `AboutPage`, `HomeCard`, `Trainer`,
+  `ClubPhone`, `DojoKunLine`, the site settings `ClubInformation` and `TechnicalSettings`, abstract `CorePage`),
+  `bootstrap.py` (idempotent start-up, editor permissions), `content.py` (Dutch seed texts, baseline `TRAINING_SLOTS`,
+  `CHRISTMAS_BREAK`), `club.py` (menu and club facts), `phone.py`, `seed.py`, `forms.py` (image limits), `jobs.py`,
+  `wagtail_hooks.py` (R46 guards, snippet viewsets, 2FA), `context_processors.py`, `templatetags/site.py` (`picture`,
+  `club_json_ld`).
 - `contact/`: `models.py`, `forms.py`, `views.py`, `notifications.py`, `wagtail_hooks.py` ("Berichten").
 - `training/`: `models.py` (groups, FAQ, `TrainingPage`, slots, closures, overrides), `schedule.py` (the engine: pure
-  `resolve_window`, `load_schedule_data`, `sessions_between`), `selectors.py` (current/next/restart per group),
-  `rules.py` (all validation, returns Dutch `Problem`s), `forms.py`, `views.py` (serialized writes, "Wijzig vanaf
-  datum"), `wagtail_hooks.py` (viewsets, delete protection, dashboard warning), `clock.py` (the only place that reads
-  the time; tests patch `training.clock.now`), `venue.py` (club default venue), `events.py` (R4 seam), `constants.py`
-  (weekday names, categories, `format_date`/`format_time`). `club_calendar/` (`CalendarPage`, hero only).
-- Templates: `templates/{base,core,training,club_calendar,contact,errors}`. `docker/nginx.conf.template` and
+  `resolve_window`, `load_schedule_data`, `sessions_between`), `selectors.py` (current/next/restart per group,
+  `weekly_slots`, `restart_after`), `presentation.py` (view data for the home page and the Training page), `rules.py`
+  (all validation, returns Dutch `Problem`s), `forms.py`, `views.py` (serialized writes, "Wijzig vanaf datum"),
+  `wagtail_hooks.py` (viewsets, delete protection, dashboard warning), `clock.py` (the only place that reads the time;
+  tests patch `training.clock.now`), `venue.py` (club default venue), `events.py` (R4 seam), `constants.py` (weekday
+  names, categories, `format_date`/`format_short_date`/`format_time`/`format_hours`). `club_calendar/` (`CalendarPage`,
+  hero only).
+- Templates: `templates/{base,core,training,club_calendar,contact,errors}`; the hours partials are
+  `training/_weekly_hours.html`, `_break_banner.html` and `_upcoming.html`. `docker/nginx.conf.template` and
   `docker/proxy-cms.conf` hold the contact limiting.
 
-**What M4 starts from**
-- Everything M4 needs is in `training.schedule.sessions_between(from, to)` (sessions with status, location, notes and
-  closure summaries) and `training.selectors.group_statuses(group_ids)` (current, next, break and restart per group).
-  Do not recompute hours anywhere else. The Training page and the home page still show no hours; render them from these
-  functions (R12, R29) and keep the mock-up markup and design.
-- Group texts (age label, note, order) are editable on `TrainingGroup`.
-- The calendar (`CalendarEvent`) is M5: when it exists, implement `training/events.py::visible_events_between()`.
+**What M5 starts from**
+- The calendar (§5, R35, R41, R51) is M5: add `CalendarEvent`, implement `training/events.py::visible_events_between()`
+  so the engine applies events (R4), and show training closures in the calendar from the same engine (never as manual
+  activities). Reuse `training.constants` formatting and the `.event` markup of the Training page list.
+- Do not recompute hours anywhere else; the home page and the Training page already follow the engine.
 - Club facts stay in `ClubInformation`/`ClubPhone`; never hard-code them in templates.
 
 **Open items carried over**
-- Not verified: real client IP behind nginx-proxy-manager, production MariaDB capabilities, `clear_media` symlink test
-  (skipped on Windows), Lighthouse, real SMTP delivery.
+- Not verified: real client IP behind nginx-proxy-manager, production MariaDB capabilities, Lighthouse, real SMTP
+  delivery.
 - Deferred: "Aanmelding deblokkeren" admin view (§9.3), static nginx error pages (M6), full R42 device-guard coverage,
   R15 revisions for trainers and FAQ items (see the M3 status).
 - Ask the owner one question at a time for any product, content or data-model decision not settled in the plan.
