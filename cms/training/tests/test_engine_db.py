@@ -5,8 +5,9 @@ import pytest
 from core import seed
 from training import clock
 from training.constants import UTC
-from training.models import ClosurePeriod, TrainingGroup, TrainingSlot
+from training.models import ClosurePeriod, SessionOverride, TrainingGroup, TrainingSlot
 from training.schedule import NORMAL, sessions_between
+from training.selectors import load_for_search, restart_after
 
 NOW = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
 
@@ -93,17 +94,25 @@ class TestSeedAndPermissions:
         assert (closure.title, closure.start_date, closure.end_date) == (
             "Kerstvakantie",
             date(2026, 12, 19),
-            date(2027, 1, 8),
+            date(2027, 1, 2),
         )
         assert closure.groups.count() == TrainingGroup.objects.count() == 2
         assert closure.revisions.count() == 1
+        # The juniors start on 09/01: only their Wednesday 06/01 is cancelled, for them alone.
+        override = SessionOverride.objects.get()
+        assert (override.date, override.kind) == (date(2027, 1, 6), "cancelled")
+        assert [g.name for g in override.groups.all()] == ["Junioren (6+)"]
+        assert override.text == "De junioren starten het nieuwe jaar op zaterdag 09/01/2027."
+        data = load_for_search(clock.now())
+        restarts = {g.name: restart_after(g.pk, closure.end_date, data).date for g in TrainingGroup.objects.all()}
+        assert restarts == {"Senioren (12+)": date(2027, 1, 6), "Junioren (6+)": date(2027, 1, 9)}
 
     @pytest.mark.parametrize(
         ("today", "expected"),
         [
-            (date(2026, 12, 16), (date(2026, 12, 19), date(2027, 1, 8))),
-            (date(2027, 1, 8), (date(2026, 12, 19), date(2027, 1, 8))),
-            (date(2027, 1, 9), (date(2027, 12, 19), date(2028, 1, 8))),
+            (date(2026, 12, 16), (date(2026, 12, 19), date(2027, 1, 2))),
+            (date(2027, 1, 2), (date(2026, 12, 19), date(2027, 1, 2))),
+            (date(2027, 1, 3), (date(2027, 12, 19), date(2028, 1, 2))),
         ],
     )
     def test_seeded_christmas_break_is_the_one_that_has_not_ended(self, today, expected):

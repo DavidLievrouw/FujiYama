@@ -211,12 +211,14 @@ TRAINING_SLOTS = (
     ("Junioren (6+)", 5, "10:00", "11:00"),
 )
 
-# The seeded break for all groups: 19/12 through 08/01 (both included), the first one that has not ended yet.
+# The seeded break for all groups: 19/12 through 02/01 (both included), the first one that has not ended yet. Groups
+# listed under `late_restarts` start later: their trainings between the end of the break and that day are cancelled.
 CHRISTMAS_BREAK = {
     "title": "Kerstvakantie",
     "start": (12, 19),
-    "end": (1, 8),
+    "end": (1, 2),
     "public_message": "Fijne feestdagen en tot in het nieuwe jaar!",
+    "late_restarts": {"Junioren (6+)": (1, 9)},
 }
 
 FAQ = [

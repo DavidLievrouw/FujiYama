@@ -563,7 +563,9 @@ page shows a banner for every break that covers today (period, public message, r
 restart together, one per group otherwise), the weekly tables, and "Komende trainingen – Wat is er anders?": only
 deviations in the coming 42 days (breaks that start later, cancelled/changed/replaced trainings merged across groups
 with an "Alleen …" label, new weekly hours from their effective date), or an empty-state line. The seed adds the
-closure "Kerstvakantie" 19/12–08/01 (both inclusive) for both groups, the first one that has not ended yet.
+real club data: the closure "Kerstvakantie" 19/12–02/01 (both inclusive) for both groups, the first one that has not
+ended yet, plus a juniors-only "geen training" on the first Wednesday after it (juniors restart on 09/01, seniors on
+06/01; the engine derives both restart lines).
 Design choices and assumptions (to confirm):
 - Home dates are short (`woensdag 16/12`); the Training page uses full dates. Groups are never merged on the home page.
 - The 42-day window, the labels ("Geen training", "Ander uur", "Nieuwe uren", "Geannuleerd", the category name for a
@@ -596,7 +598,7 @@ OK at the end (R58).
   databases `fujiyama` and `fujiyama_test` and user `fujiyama@%`; the password is in `.env.local` (git-ignored; never
   print or commit it). `.env.local.example` lists every variable.
 - The local stack runs the M4 build and was reseeded with `seed_content --confirm-reset=fujiyama` (admin =
-  `INITIAL_ADMIN_EMAIL`; slots start on the seeding day; Kerstvakantie 19/12/2026–08/01/2027). Rebuild after code
+  `INITIAL_ADMIN_EMAIL`; slots start on the seeding day; Kerstvakantie 19/12/2026–02/01/2027, juniors cancelled 06/01/2027). Rebuild after code
   changes with `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`. Mail goes to Mailpit at
   <http://localhost:8025>.
 - Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (271 pass, about 4 minutes),

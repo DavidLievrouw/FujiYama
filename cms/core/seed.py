@@ -1,6 +1,6 @@
 """Initial photos, cards, trainers, FAQ, hours and Christmas break. Only `seed_content` (after a reset) calls this."""
 
-from datetime import date, time
+from datetime import date, time, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -35,7 +35,7 @@ def import_image(filename: str, title: str) -> Image:
 
 
 def christmas_break_dates(today: date) -> tuple[date, date]:
-    """The seeded break 19/12 – 08/01 that has not ended yet on `today`."""
+    """The seeded break 19/12 – 02/01 that has not ended yet on `today`."""
     end = content.CHRISTMAS_BREAK["end"]
     end_year = today.year if (today.month, today.day) <= end else today.year + 1
     return date(end_year - 1, *content.CHRISTMAS_BREAK["start"]), date(end_year, *end)
@@ -45,7 +45,8 @@ def seed_sample_content() -> None:
     """Fill the fresh site with the mock-up's photos and variable lists (R49: ordinary content, no sample flag)."""
     from contact.models import ContactPage
     from training import clock
-    from training.models import ClosurePeriod, FaqItem, TrainingGroup, TrainingPage, TrainingSlot
+    from training.constants import OverrideKind, format_date
+    from training.models import ClosurePeriod, FaqItem, SessionOverride, TrainingGroup, TrainingPage, TrainingSlot
 
     images: dict[str, Image] = {}
 
@@ -114,6 +115,25 @@ def seed_sample_content() -> None:
     closure.groups.add(*groups.values())
     closure.save()
     closure.save_revision()
+
+    # A group that starts later after the break: its trainings until then are cancelled for that group only.
+    for group_name, (month, day) in content.CHRISTMAS_BREAK["late_restarts"].items():
+        group = groups[group_name]
+        restart = date(closure_end.year, month, day)
+        weekdays = {weekday for name, weekday, _start, _end in content.TRAINING_SLOTS if name == group_name}
+        for offset in range(1, (restart - closure_end).days):
+            cancelled_day = closure_end + timedelta(days=offset)
+            if cancelled_day < clock.today() or cancelled_day.weekday() not in weekdays:
+                continue
+            override = SessionOverride(
+                date=cancelled_day,
+                kind=OverrideKind.CANCELLED,
+                text=f"De {group.short_name.lower()} starten het nieuwe jaar op {format_date(restart)}.",
+            )
+            override.save()
+            override.groups.add(group)
+            override.save()
+            override.save_revision()
 
     info = ClubInformation.objects.get()
     info.share_image = photo("og-image.jpg", PHOTO_TITLES["og-image.jpg"])
