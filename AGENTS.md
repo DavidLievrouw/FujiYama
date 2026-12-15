@@ -93,7 +93,8 @@
 - Public pages are server-rendered and work without JavaScript; JS only enhances (menu, tooltips, form).
 - **Contact form:** messages are stored in the admin (visible to administrators and editors, deleted after 12 months);
   e-mail notifications go to the club contact address in site settings and are switched on through SMTP environment
-  variables once an account exists. CSRF, honeypot, rate limit; never log message content.
+  variables once an account exists. CSRF, honeypot, rate limit; from M7 also a self-hosted ALTCHA proof of work
+  (PLAN-2.md, R61); never log message content.
   Name maximum 120 characters, message maximum 5,000; minimum signed form age 2 seconds; nginx POST rate 5/min/IP
   with burst 5. Preserve input with explicit errors and prevent accidental duplicate submissions (PLAN-2.md, R48).
 - Changing the club default venue never silently rewrites saved activities or one-off changes; new records and
