@@ -80,6 +80,13 @@ class BreakNotice:
 
 
 @dataclass(frozen=True)
+class DateBlock:
+    number: int
+    month: str  # "dec"
+    weekday: str  # "za"
+
+
+@dataclass(frozen=True)
 class UpcomingItem:
     day: date
     kind: str  # "closure", "cancelled", "limited", "changed", "replaced" or "hours"
@@ -92,6 +99,7 @@ class UpcomingItem:
     start: time | None = None  # for sorting in the calendar
     source: str = ""  # "closure", "override" or "event", for a stable sort in the calendar
     source_id: int = 0
+    end_day: date | None = None  # the last day of a period (a closure), when it is not `day`
 
     @property
     def day_number(self) -> int:
@@ -100,6 +108,12 @@ class UpcomingItem:
     @property
     def month(self) -> str:
         return MONTHS[self.day.month - 1]
+
+    @property
+    def date_blocks(self) -> tuple[DateBlock, ...]:
+        """The date block: one day, or the first and the last day of a period."""
+        days = (self.day,) if self.end_day in (None, self.day) else (self.day, self.end_day)
+        return tuple(DateBlock(d.day, MONTHS[d.month - 1], WEEKDAY_NAMES[d.weekday()][:2]) for d in days)
 
 
 @dataclass(frozen=True)
@@ -430,6 +444,7 @@ def closure_item(closure: ClosureData, groups: list[Group], data: ScheduleData) 
         off=off,
         source="closure",
         source_id=closure.id or 0,
+        end_day=closure.end_date,
     )
 
 

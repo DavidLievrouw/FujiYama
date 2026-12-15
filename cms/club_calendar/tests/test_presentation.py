@@ -80,15 +80,22 @@ class TestClosures:
             assert item.lines[0] == "Geen training van zondag 20/06/2027 tot en met vrijdag 10/09/2027."
         assert month(schedule, date(2027, 5, 1), date(2027, 10, 1)).months[0].items == ()
 
-    def test_a_window_that_starts_during_the_break_shows_it_in_each_visible_month(self):
+    def test_the_default_view_shows_a_break_once_in_the_first_visible_month(self):
         calendar = upcoming(data(closures=(SUMMER,)), date(2027, 7, 14), months=3)
         assert titles(calendar) == {
             "juli 2027": ["Zomervakantie"],
-            "augustus 2027": ["Zomervakantie"],
-            "september 2027": ["Zomervakantie"],
+            "augustus 2027": [],
+            "september 2027": [],
             "oktober 2027": [],
         }
-        assert calendar.months[0].items[0].lines[-1] == "Hervatting op zaterdag 11/09/2027."
+        (item,) = calendar.months[0].items
+        assert item.lines[-1] == "Hervatting op zaterdag 11/09/2027."
+        assert [(b.weekday, b.number, b.month) for b in item.date_blocks] == [("zo", 20, "jun"), ("vr", 10, "sep")]
+
+    def test_an_activity_has_one_date_block_with_its_weekday(self):
+        schedule = data(events=(event(1, date(2026, 12, 18), time(19, 30)),))
+        (item,) = upcoming(schedule, date(2026, 12, 15)).months[0].items
+        assert [(b.weekday, b.number, b.month) for b in item.date_blocks] == [("vr", 18, "dec")]
 
     def test_closures_come_first_and_hidden_ones_are_left_out(self):
         hidden = ClosureData(10, "Verborgen", date(2027, 7, 1), date(2027, 7, 2), BOTH, show_on_calendar=False)

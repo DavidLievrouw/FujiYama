@@ -21,7 +21,7 @@ from training.presentation import (
     load_groups,
     session_items,
 )
-from training.schedule import SOURCE_EVENT, SOURCE_OVERRIDE, EventData, ScheduleData, resolve_window
+from training.schedule import SOURCE_EVENT, SOURCE_OVERRIDE, ClosureData, EventData, ScheduleData, resolve_window
 
 from .models import from_index, month_index
 
@@ -113,10 +113,9 @@ def event_item(event: EventData, groups: list[Group], data: ScheduleData) -> Upc
     )
 
 
-def month_items(groups: list[Group], data: ScheduleData, first: date, last: date) -> tuple[UpcomingItem, ...]:
-    """The entries of one month, clipped to [first, last]: closures first with their full period (R32, R51), then
-    activities and one-off changes by date, start, title and source."""
-    closures = sorted(
+def month_closures(data: ScheduleData, first: date, last: date) -> list[ClosureData]:
+    """The visible closures that overlap [first, last], by start date, then title and ID (R51)."""
+    return sorted(
         (
             c
             for c in data.closures
@@ -124,6 +123,15 @@ def month_items(groups: list[Group], data: ScheduleData, first: date, last: date
         ),
         key=lambda c: (c.start_date, c.title, c.id or 0),
     )
+
+
+def month_items(
+    groups: list[Group], data: ScheduleData, first: date, last: date, closures: list[ClosureData] | None = None
+) -> tuple[UpcomingItem, ...]:
+    """The entries of one month, clipped to [first, last]: closures first with their full period (R32, R51), then
+    activities and one-off changes by date, start, title and source. `closures` overrides which closures are shown."""
+    if closures is None:
+        closures = month_closures(data, first, last)
     window = resolve_window(data, first, last)
     others = [event_item(e, groups, data) for e in data.events if first <= e.date <= last]
     others += session_items(groups, data, window.sessions, include=lambda s: s.calendar_source == SOURCE_OVERRIDE)
@@ -173,12 +181,18 @@ def _options(earliest: int, current: int, selected: int | None) -> tuple[MonthOp
     return tuple(options)
 
 
-def _months(groups, data, first: date, last: date) -> tuple[CalendarMonth, ...]:
-    months = []
+def _months(groups, data, first: date, last: date, once: bool = False) -> tuple[CalendarMonth, ...]:
+    """With `once` (the default view, several months), a closure is shown only in the first month where it appears,
+    with its full period (owner decision, M5 review; replaces R32's entry per month there)."""
+    months, shown = [], set()
     for index in range(month_index(first.year, first.month), month_index(last.year, last.month) + 1):
         year, month = from_index(index)
         start, end = max(first, date(year, month, 1)), min(last, last_day(year, month))
-        months.append(CalendarMonth(year, month, month_name(year, month), month_items(groups, data, start, end)))
+        closures = [c for c in month_closures(data, start, end) if c not in shown]
+        if once:
+            shown.update(closures)
+        items = month_items(groups, data, start, end, closures)
+        months.append(CalendarMonth(year, month, month_name(year, month), items))
     return tuple(months)
 
 
@@ -209,7 +223,7 @@ def build_upcoming_calendar(
     return Calendar(
         upcoming=True,
         intro=f"Komende activiteiten tot en met {format_date(last)}.",
-        months=_months(groups, data, today, last),
+        months=_months(groups, data, today, last, once=True),
         options=_options(earliest, current, None),
         previous=previous,
         more_url=_more_url(base_url, current, months),

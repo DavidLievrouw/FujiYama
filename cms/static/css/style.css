@@ -946,9 +946,17 @@ section {
   font-size: 1.7rem;
 }
 .event-date span {
+  display: block;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.event-date-until {
+  margin: 0.35rem 0.7rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.7rem;
   color: var(--muted);
 }
 .event h3 {

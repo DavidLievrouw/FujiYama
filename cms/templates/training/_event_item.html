@@ -1,6 +1,11 @@
 {# One item of the upcoming changes (Training page) or of the calendar; `item` is a training.presentation.UpcomingItem. #}
 <li class="event">
-  <div class="event-date" aria-hidden="true"><b>{{ item.day_number }}</b><span>{{ item.month }}</span></div>
+  <div class="event-date" aria-hidden="true">
+    {% for block in item.date_blocks %}
+      {% if not forloop.first %}<div class="event-date-until">t/m</div>{% endif %}
+      <div class="event-day"><span>{{ block.weekday }}</span><b>{{ block.number }}</b><span>{{ block.month }}</span></div>
+    {% endfor %}
+  </div>
   <div>
     <div class="event-tags">
       <span class="label{% if item.off %} label--off{% endif %}">{{ item.label }}</span>
