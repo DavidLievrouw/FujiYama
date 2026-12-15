@@ -1,7 +1,7 @@
 """Scheduled maintenance tasks and the supervised loop behind `run_jobs` (§9c.3).
 
-M1 contains the loop, the advisory lock, the heartbeat/state mirror and the generic maintenance tasks. Message purge,
-scheduled publication and notification retries are added by the milestones that introduce their data.
+The loop, the advisory lock, the heartbeat/state mirror, the daily maintenance (sessions, expired login attempts,
+message purge) and the contact-notification retries. There is no scheduled publication (R7, R46).
 """
 
 import json
