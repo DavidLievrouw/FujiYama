@@ -737,7 +737,13 @@ OK at the end (R58).
   are visible (Workflows, Sites, Collecties, Doorverwijzingen, Rapporten, Help "What's new"/"Editor Guide", the
   documents count on the dashboard). Plan: hide menus as listed under "Admin menu per role" above (administrators keep
   *Doorverwijzingen*) and override the remaining strings with our own Dutch wording in a project `LOCALE_PATHS`
-  catalog (it takes precedence over app catalogs).
+  catalog (it takes precedence over app catalogs). **Scope (owner decision after M5):** only English words and
+  untranslated values the editor or administrator can see on the screens of the menu above (e.g. "Workflows",
+  "Root", "LIVE", "Dashboard", "Error 404", "Ga naar de Wagtail admin"). Rendered values such as "True"/"None" are
+  not catalog strings: show them as "Ja"/"Nee" or an empty cell through a custom listing column or template override.
+  Wagtail's own "u" texts stay as they are, our own texts keep "je". Keep the list in the catalog small and re-check
+  it at every Wagtail upgrade (a test renders the main admin screens per role and fails on the listed English words
+  as whole words in the visible text).
 - SEO fields (owner remark during the M5 review, an M2 gap moved to M6): the Promote tab of the five pages is empty.
   §9c ("Social/SEO metadata") says the search description is prefilled from the mock-up, but `seed_content` leaves
   `seo_title`/`search_description` blank, so every page falls back to the generic description in `base.html`. Seed
