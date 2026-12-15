@@ -37,10 +37,13 @@ EDITOR_MODEL_PERMISSIONS = {
 }
 EDITOR_IMAGE_PERMISSIONS = ("add_image", "change_image", "delete_image", "choose_image")
 EDITOR_PAGE_PERMISSIONS = ("change_page", "publish_page")  # never add, delete or move: the five pages are fixed (R22)
+ROOT_PAGE_TITLE = "Alle pagina's"
 
 
 def ensure_wagtail_roots() -> Page:
-    """Technical root page (depth 1), root collection and default locale; a flush removes the ones Wagtail created."""
+    """Technical root page (depth 1), root collection and default locale; a flush removes the ones Wagtail created.
+
+    The root page is only seen by administrators (as the top of Pagina's); it gets a Dutch title instead of "Root"."""
     locale, _ = Locale.objects.get_or_create(
         language_code=get_supported_content_language_variant(settings.LANGUAGE_CODE)
     )
@@ -48,7 +51,10 @@ def ensure_wagtail_roots() -> Page:
         Collection.add_root(name="Root")
     root = Page.get_first_root_node()
     if root is None:
-        root = Page.add_root(title="Root", slug="root", locale=locale, live=True)
+        root = Page.add_root(title=ROOT_PAGE_TITLE, slug="root", locale=locale, live=True)
+    elif root.title != ROOT_PAGE_TITLE:
+        Page.objects.filter(pk=root.pk).update(title=ROOT_PAGE_TITLE, draft_title=ROOT_PAGE_TITLE)
+        root.refresh_from_db()
     return root
 
 

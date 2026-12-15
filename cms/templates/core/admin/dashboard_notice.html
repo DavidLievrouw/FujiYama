@@ -1,0 +1,9 @@
+<section class="w-panel fy-notice" aria-labelledby="{{ name }}-heading" role="status">
+  <div class="w-panel__header">
+    <h2 class="w-panel__heading" id="{{ name }}-heading">{{ heading }}</h2>
+  </div>
+  <div class="w-panel__content">
+    <p>{{ text }}</p>
+    {% if url %}<p><a href="{{ url }}">{{ link_label }}</a></p>{% endif %}
+  </div>
+</section>

@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, URLValidator
@@ -8,7 +9,7 @@ from modelcluster.models import ClusterableModel
 from wagtail.admin.panels import FieldPanel, FieldRowPanel, InlinePanel, MultiFieldPanel, PageChooserPanel
 from wagtail.contrib.settings.models import BaseSiteSetting, register_setting
 from wagtail.fields import RichTextField
-from wagtail.models import Orderable, Page
+from wagtail.models import Orderable, Page, PagePermissionTester
 
 from .phone import normalise_phone, short_label
 
@@ -121,6 +122,25 @@ class HeroFields(models.Model):
         abstract = True
 
 
+class CorePagePermissionTester(PagePermissionTester):
+    """The fixed pages (R22, R46): nobody deletes, moves or copies them, only administrators take them offline.
+
+    Wagtail asks this tester before it shows a button, so editors never see an action that would be refused; the
+    `before_*` hooks in `wagtail_hooks.py` still refuse crafted requests."""
+
+    def can_delete(self, ignore_bulk=False):
+        return False
+
+    def can_move(self):
+        return False
+
+    def can_copy(self, recursive=False):
+        return False
+
+    def can_unpublish(self):
+        return self.user.is_superuser and super().can_unpublish()
+
+
 class CorePage(Page):
     """Shared rules of the five fixed pages (R22): one of each, directly below Home, no free layout.
 
@@ -131,7 +151,24 @@ class CorePage(Page):
     parent_page_types = ["core.HomePage"]
     promote_panels = [
         MultiFieldPanel(
-            [FieldPanel("seo_title"), FieldPanel("search_description")],
+            [
+                FieldPanel(
+                    "seo_title",
+                    heading="Titel voor zoekmachines",
+                    help_text=(
+                        "Korte titel in Google en in het tabblad van de browser. De clubnaam komt er automatisch "
+                        "achter. Laat leeg om de paginatitel te gebruiken."
+                    ),
+                ),
+                FieldPanel(
+                    "search_description",
+                    heading="Beschrijving voor zoekmachines",
+                    help_text=(
+                        "Eén of twee zinnen (liefst minder dan 160 tekens) die Google en Facebook onder de titel "
+                        "tonen. Laat leeg om een algemene beschrijving van de club te tonen."
+                    ),
+                ),
+            ],
             heading="Zoekmachines en delen",
         )
     ]
@@ -144,6 +181,9 @@ class CorePage(Page):
         forbid_expiry(errors, self)
         if errors:
             raise ValidationError(errors)
+
+    def permissions_for_user(self, user):
+        return CorePagePermissionTester(user, self)
 
     class Meta:
         abstract = True
@@ -290,6 +330,9 @@ class HomePage(Page):
         if errors:
             raise ValidationError(errors)
 
+    def permissions_for_user(self, user):
+        return CorePagePermissionTester(user, self)
+
     def get_context(self, request, *args, **kwargs):
         from training.presentation import home_hours
 
@@ -337,7 +380,7 @@ class HomeCard(Orderable):
     panels = [
         FieldPanel("image"),
         FieldPanel("image_alt"),
-        FieldPanel("group"),
+        FieldPanel("group", widget=forms.Select),  # two fixed groups: a dropdown, not a chooser dialog
         FieldPanel("tag"),
         FieldPanel("title"),
         FieldPanel("body"),

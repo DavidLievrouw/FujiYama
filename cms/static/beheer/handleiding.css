@@ -1,0 +1,107 @@
+/* The editor guide (/beheer/handleiding/): readable on screen, two to three A4 pages on paper. */
+
+.fy-guide {
+  max-width: 50rem;
+  line-height: 1.55;
+}
+
+.fy-guide__lead {
+  font-size: 1.1rem;
+}
+
+.fy-guide section {
+  margin-block: 2rem;
+}
+
+.fy-guide h2 {
+  margin-block: 0 0.5rem;
+}
+
+.fy-guide ol,
+.fy-guide ul {
+  padding-inline-start: 1.5rem;
+}
+
+.fy-guide li {
+  margin-block: 0.25rem;
+}
+
+.fy-guide__toc ol {
+  columns: 2;
+}
+
+.fy-guide__figure {
+  margin: 1rem 0;
+}
+
+.fy-guide__figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.fy-guide__figure figcaption {
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+
+  /* Only the guide: no menu, header buttons or messages. */
+  .sidebar,
+  [data-side-panel],
+  .w-header__actions,
+  .w-breadcrumbs,
+  .skiplink,
+  .messages,
+  .fy-guide__toc {
+    display: none !important;
+  }
+
+  body,
+  .wrapper,
+  .content-wrapper,
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #000;
+    background: #fff;
+  }
+
+  .fy-guide {
+    max-width: none;
+    font-size: 10pt;
+    line-height: 1.4;
+  }
+
+  .fy-guide section {
+    margin-block: 0.8rem;
+    break-inside: avoid-page;
+  }
+
+  .fy-guide h2 {
+    break-after: avoid;
+    font-size: 12pt;
+  }
+
+  .fy-guide__figure {
+    margin: 0.4rem 0;
+    break-inside: avoid;
+  }
+
+  .fy-guide__figure img {
+    max-width: 60%;
+  }
+
+  .fy-guide a {
+    color: #000;
+    text-decoration: none;
+  }
+}

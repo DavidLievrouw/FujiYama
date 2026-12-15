@@ -1,0 +1,8 @@
+{% load wagtailadmin_tags %}
+<td {% if column.classname %}class="{{ column.classname }}"{% endif %}>
+    {% if value %}
+        {% icon title="Ja" name="check" classname="default w-text-positive-100" %}
+    {% else %}
+        {% icon title="Nee" name="cross" classname="default w-text-text-error" %}
+    {% endif %}
+</td>

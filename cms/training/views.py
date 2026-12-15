@@ -3,15 +3,17 @@
 from contextlib import contextmanager
 from datetime import timedelta
 
-from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
+from wagtail.admin import messages as admin_messages
 from wagtail.models import Site
-from wagtail.snippets.views.snippets import CreateView, DeleteView, EditView
+from wagtail.snippets.views.snippets import DeleteView
+
+from core.admin_links import ViewOnSiteCreateView, ViewOnSiteEditView, view_on_site_buttons
 
 from .forms import ChangeFromDateForm
 from .models import TrainingSlot
@@ -36,11 +38,11 @@ class SerializedPostMixin:
             return super().dispatch(request, *args, **kwargs)
 
 
-class LockedCreateView(SerializedPostMixin, CreateView):
+class LockedCreateView(SerializedPostMixin, ViewOnSiteCreateView):
     pass
 
 
-class LockedEditView(SerializedPostMixin, EditView):
+class LockedEditView(SerializedPostMixin, ViewOnSiteEditView):
     pass
 
 
@@ -88,8 +90,10 @@ def change_from_date_view(request, pk):
                 raise Http404
             form = ChangeFromDateForm(slot, request.POST)
             if form.is_valid():
-                apply_change_from_date(slot, form.cleaned_data, user)
-                messages.success(request, "De nieuwe trainingsuren zijn opgeslagen.")
+                new = apply_change_from_date(slot, form.cleaned_data, user)
+                admin_messages.success(
+                    request, "De nieuwe trainingsuren zijn opgeslagen.", buttons=view_on_site_buttons(new)
+                )
                 return redirect(index_url)
     else:
         form = ChangeFromDateForm(slot)

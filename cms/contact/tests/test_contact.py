@@ -315,10 +315,23 @@ class TestRetention:
 
 class TestAdminSection:
     def test_list_inspect_and_reply_button(self, verified_admin_client, message):
-        assert verified_admin_client.get("/beheer/berichten/").status_code == 200
+        listing = verified_admin_client.get("/beheer/berichten/")
+        assert listing.status_code == 200
+        assert f'href="/beheer/berichten/inspect/{message.pk}/"' in listing.content.decode()
         inspect = verified_admin_client.get(f"/beheer/berichten/inspect/{message.pk}/")
         assert inspect.status_code == 200
         assert "mailto:an@example.test" in inspect.content.decode()
+
+    def test_inspect_shows_brussels_time_and_visible_actions(self, verified_admin_client, message):
+        ContactMessage.objects.filter(pk=message.pk).update(received_at=datetime(2026, 7, 1, 12, 5, tzinfo=UTC))
+        html = verified_admin_client.get(f"/beheer/berichten/inspect/{message.pk}/").content.decode()
+        assert "14:05" in html
+        assert "12:05" not in html
+        assert "Inspecteer" not in html
+        header = html.split('class="w-slim-header', 1)[1].split("</header>", 1)[0]
+        before_dropdown = header.split("w-dropdown", 1)[0]
+        assert "Beantwoorden per e-mail" in before_dropdown
+        assert "Status wijzigen" in before_dropdown
 
     def test_messages_cannot_be_added_by_hand(self, verified_admin_client, home):
         assert verified_admin_client.get("/beheer/berichten/add/").status_code in (302, 403, 404)

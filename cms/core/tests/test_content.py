@@ -4,6 +4,7 @@ import re
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client
 from PIL import Image as PillowImage
 from wagtail.images.forms import get_image_form
 from wagtail.images.models import Image
@@ -156,6 +157,17 @@ class TestEditorAndAdminRules:
         verified_admin_client.post(f"/beheer/pages/{page.pk}/unpublish/", {})
         page.refresh_from_db()
         assert not page.live
+
+    def test_refused_actions_are_not_offered(self, home, editor_user, verified_admin_client):
+        editor = Client()
+        editor.force_login(editor_user)
+        page = self._core_page("/training/")
+        for actions in ("unpublish", "delete", "move", "copy"):
+            for url in (f"/beheer/pages/{page.pk}/edit/", f"/beheer/pages/{home.pk}/"):
+                assert f"/beheer/pages/{page.pk}/{actions}/" not in editor.get(url).content.decode()
+        admin_edit = verified_admin_client.get(f"/beheer/pages/{page.pk}/edit/").content.decode()
+        assert f"/beheer/pages/{page.pk}/unpublish/" in admin_edit
+        assert f"/beheer/pages/{page.pk}/delete/" not in admin_edit
 
     def test_core_pages_have_no_scheduling_fields(self, client, home, editor_user):
         client.force_login(editor_user)

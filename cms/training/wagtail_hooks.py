@@ -13,6 +13,8 @@ from wagtail.permission_policies import ModelPermissionPolicy
 from wagtail.snippets.models import register_snippet
 from wagtail.snippets.views.snippets import SnippetViewSet, SnippetViewSetGroup
 
+from core.admin_links import ViewOnSiteEditView
+
 from . import clock
 from .forms import ClosurePeriodForm, SessionOverrideForm, TrainingSlotForm
 from .models import ClosurePeriod, SessionOverride, TrainingGroup, TrainingSlot
@@ -68,7 +70,7 @@ class TrainingSlotViewSet(ScheduleViewSet):
                     "overzicht. Uren die al hebben plaatsgevonden kunnen niet meer gewijzigd worden."
                 )
             ),
-            FieldPanel("group"),
+            FieldPanel("group", widget=forms.Select),  # two fixed groups: a dropdown, not a chooser dialog
             FieldRowPanel([FieldPanel("weekday"), FieldPanel("start_time"), FieldPanel("end_time")]),
             FieldRowPanel([FieldPanel("valid_from"), FieldPanel("valid_until")]),
             VENUE_PANEL,
@@ -154,6 +156,7 @@ class TrainingGroupViewSet(SnippetViewSet):
     icon = "group"
     menu_label = "Groepen"
     menu_name = "groepen"
+    edit_view_class = ViewOnSiteEditView
     copy_view_enabled = False
     inspect_view_enabled = False
     list_display = ["name", "age_label", "note", "order"]

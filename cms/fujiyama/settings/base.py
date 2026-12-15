@@ -58,7 +58,7 @@ INSTALLED_APPS = [
     "wagtail.contrib.routable_page",
     "wagtail.contrib.settings",
     "wagtail.sites",
-    "wagtail.users",
+    "core.apps.UsersConfig",  # wagtail.users with our user screens (core.users)
     "wagtail.snippets",
     "wagtail.images",
     "wagtail.documents",  # required by Wagtail's admin; its menu entry is hidden (core.wagtail_hooks)
@@ -125,6 +125,8 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "nl-be"
+# Our own wording for the few English words left in Wagtail's Dutch admin; it overrides the package catalogs.
+LOCALE_PATHS = [BASE_DIR / "locale"]
 TIME_ZONE = "Europe/Brussels"
 USE_I18N = True
 USE_TZ = True
@@ -191,8 +193,12 @@ WAGTAILADMIN_BASE_URL = SITE_URL
 WAGTAIL_ENABLE_UPDATE_CHECK = False
 WAGTAIL_GRAVATAR_PROVIDER_URL = None
 WAGTAIL_I18N_ENABLED = False
-WAGTAIL_USER_EDIT_FORM = "core.forms.UserEditForm"
-WAGTAIL_USER_CREATION_FORM = "core.forms.UserCreationForm"
+# Simplified admin (§6a): no moderation workflows (editors publish directly, R47) and no Wagtail release banner.
+WAGTAIL_WORKFLOW_ENABLED = False
+WAGTAIL_ENABLE_WHATS_NEW_BANNER = False
+# One admin language and time zone: the account page then offers no language or time-zone picker (§6a).
+WAGTAILADMIN_PERMITTED_LANGUAGES = [(LANGUAGE_CODE, "Nederlands")]
+WAGTAIL_USER_TIME_ZONES = [TIME_ZONE]
 WAGTAIL_USER_CUSTOM_FIELDS = []
 WAGTAILADMIN_USER_LOGIN_FORM = "core.forms.LoginForm"
 WAGTAILSEARCH_BACKENDS = {"default": {"BACKEND": "wagtail.search.backends.database"}}

@@ -1,0 +1,5 @@
+{% load static %}
+<figure class="fy-guide__figure">
+  <img src="{% static src %}" alt="{{ alt }}" width="{{ width|default:'1200' }}" height="{{ height|default:'750' }}" loading="lazy">
+  <figcaption>{{ caption }}</figcaption>
+</figure>

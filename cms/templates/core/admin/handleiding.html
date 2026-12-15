@@ -1,0 +1,261 @@
+{% extends "wagtailadmin/base.html" %}
+{% load static wagtailadmin_tags %}
+
+{% block titletag %}Handleiding{% endblock %}
+
+{% block extra_css %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'beheer/handleiding.css' %}">
+{% endblock %}
+
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title="Handleiding" icon="help" %}
+
+  <div class="nice-padding fy-guide">
+    <p class="fy-guide__lead">
+      Hoe je de website van Fuji-Yama Karate Wachtebeke bijhoudt. Je kunt niets kapotmaken: de opmaak ligt vast, en een
+      fout zegt altijd wat je moet aanpassen. Afdrukken kan met Ctrl+P (op een Mac Cmd+P).
+    </p>
+
+    <nav aria-labelledby="guide-toc" class="fy-guide__toc">
+      <h2 id="guide-toc">Inhoud</h2>
+      <ol>
+        <li><a href="#start">Aanmelden en het startscherm</a></li>
+        <li><a href="#geen-training">Geen training (vakantie of sluiting)</a></li>
+        <li><a href="#activiteit">Een activiteit toevoegen</a></li>
+        <li><a href="#verplaatsen">Een training verplaatsen of vervangen</a></li>
+        <li><a href="#trainingsuren">De gewone trainingsuren wijzigen</a></li>
+        <li><a href="#contactgegevens">Contactgegevens wijzigen</a></li>
+        <li><a href="#paginas">Teksten en foto's op de pagina's</a></li>
+        <li><a href="#trainers">Trainers en veelgestelde vragen</a></li>
+        <li><a href="#afbeeldingen">Afbeeldingen</a></li>
+        <li><a href="#berichten">Berichten van het contactformulier</a></li>
+        <li><a href="#privacy">De privacytekst</a></li>
+        <li><a href="#account">Je wachtwoord en tweestapsverificatie</a></li>
+        {% if is_administrator %}
+          <li><a href="#gebruikers">Gebruikers beheren (beheerders)</a></li>
+          <li><a href="#technisch">Technische instellingen (beheerders)</a></li>
+        {% endif %}
+      </ol>
+    </nav>
+
+    <section id="start" aria-labelledby="start-heading">
+      <h2 id="start-heading">1. Aanmelden en het startscherm</h2>
+      <p>
+        Ga naar <strong>/beheer/</strong> achter het adres van de website en meld je aan met je e-mailadres en
+        wachtwoord. Vijf foute wachtwoorden na elkaar blokkeren het aanmelden 15 minuten; een beheerder kan dat
+        eerder opheffen.
+      </p>
+      <p>
+        Het startscherm toont bovenaan wat aandacht vraagt (bijvoorbeeld nieuwe berichten) en het blok
+        <strong>Snel aan de slag</strong> met de vier meest gebruikte taken. Links staat het menu.
+      </p>
+      {% include "core/admin/_guide_figure.html" with src="beheer/handleiding/startscherm.png" alt="Het startscherm met links het menu en rechts het blok Snel aan de slag met vier knoppen." caption="Het startscherm met Snel aan de slag." %}
+      <p>
+        Na elke opslag verschijnt bovenaan een groene melding met de knop <strong>Bekijk op de website</strong>. Klik
+        erop om het resultaat te controleren.
+      </p>
+    </section>
+
+    <section id="geen-training" aria-labelledby="geen-training-heading">
+      <h2 id="geen-training-heading">2. Geen training (vakantie of sluiting)</h2>
+      <p>
+        Een periode zonder training (bijvoorbeeld de kerstvakantie) voeg je toe via <strong>Snel aan de slag → Geen
+        training toevoegen</strong>, of via <strong>Training → Geen training</strong>.
+      </p>
+      <ol>
+        <li>Vul de <strong>Reden</strong> in, bijvoorbeeld <em>Kerstvakantie</em>.</li>
+        <li>Kies de <strong>eerste</strong> en de <strong>laatste dag zonder training</strong>. Voor één dag kies je twee keer dezelfde datum.</li>
+        <li>Vink de groepen aan die geen training hebben. Meestal zijn dat beide groepen.</li>
+        <li>Klik op <strong>Opslaan</strong>.</li>
+      </ol>
+      <p>
+        De website toont de onderbreking vanzelf op de startpagina, bij Training en in de kalender, met de datum
+        waarop de training opnieuw begint. Je hoeft niets anders aan te passen en geen activiteit "vakantie" te maken.
+      </p>
+      {% include "core/admin/_guide_figure.html" with src="beheer/handleiding/geen-training.png" alt="Het formulier Geen training met de velden Reden, eerste en laatste dag zonder training en de groepen." caption="Een periode zonder training." %}
+    </section>
+
+    <section id="activiteit" aria-labelledby="activiteit-heading">
+      <h2 id="activiteit-heading">3. Een activiteit toevoegen</h2>
+      <p>
+        Een gordelexamen, stage of feest voeg je toe via <strong>Snel aan de slag → Activiteit toevoegen</strong>, of
+        via <strong>Kalender</strong>. Een activiteit heeft één datum en een beginuur; het einduur mag leeg blijven.
+      </p>
+      <ol>
+        <li>Vul de <strong>titel</strong> in en kies de <strong>soort</strong>.</li>
+        <li>Kies de <strong>datum</strong> en het <strong>beginuur</strong>, en vink aan voor welke groepen ze is.</li>
+        <li>Is de activiteit niet in de gewone zaal, vul dan de andere locatie in.</li>
+        <li>Klik op <strong>Opslaan</strong>.</li>
+      </ol>
+      <p>
+        Gaat een activiteit niet door, vink dan <strong>Geannuleerd</strong> aan: ze blijft doorstreept zichtbaar. Wil
+        je ze helemaal niet tonen, haal dan het vinkje bij <strong>Zichtbaar op de website</strong> weg. Vervangt de activiteit een
+        training, gebruik dan ook stap 4 (<em>Vervangen door een activiteit</em>).
+      </p>
+      {% include "core/admin/_guide_figure.html" with src="beheer/handleiding/activiteit.png" alt="Het formulier van een activiteit met titel, soort, datum, beginuur, einduur en groepen." caption="Een activiteit toevoegen." %}
+    </section>
+
+    <section id="verplaatsen" aria-labelledby="verplaatsen-heading">
+      <h2 id="verplaatsen-heading">4. Een training verplaatsen of vervangen</h2>
+      <p>
+        Voor één enkele training die anders verloopt, gebruik je <strong>Snel aan de slag → Training verplaatsen of
+        vervangen</strong>.
+      </p>
+      <ol>
+        <li>Kies bij <strong>Datum van de training</strong> de dag uit de lijst.</li>
+        <li>Vink de groepen aan.</li>
+        <li>
+          Kies bij <strong>Wat verandert er?</strong>: <em>Geen training</em>, <em>Ander uur</em> (vul het nieuwe
+          begin en einde in) of <em>Vervangen door een activiteit</em>.
+        </li>
+        <li>Schrijf eventueel een korte uitleg en klik op <strong>Opslaan</strong>.</li>
+      </ol>
+      {% include "core/admin/_guide_figure.html" with src="beheer/handleiding/verplaatsen.png" alt="Het formulier Training verplaatsen of vervangen met de keuzelijst van trainingsdagen en de keuze Wat verandert er." caption="Eén training verplaatsen." %}
+    </section>
+
+    <section id="trainingsuren" aria-labelledby="trainingsuren-heading">
+      <h2 id="trainingsuren-heading">5. De gewone trainingsuren wijzigen</h2>
+      <p>
+        Dit is zelden nodig, bijvoorbeeld bij een nieuw schooljaar. Ga naar <strong>Training → Trainingsuren</strong>
+        en klik bij het uur op <strong>Wijzig vanaf datum</strong>. Kies de datum waarop het nieuwe uur ingaat: de
+        oude uren blijven gelden tot die dag. Uren die al voorbij zijn kun je niet meer wijzigen, zo blijft de
+        geschiedenis juist.
+      </p>
+      <p>
+        Onder <strong>Training → Groepen</strong> pas je de leeftijd, opmerking en volgorde van Senioren en Junioren
+        aan. Groepen toevoegen of verwijderen kan niet.
+      </p>
+    </section>
+
+    <section id="contactgegevens" aria-labelledby="contactgegevens-heading">
+      <h2 id="contactgegevens-heading">6. Contactgegevens wijzigen</h2>
+      <p>
+        E-mailadres, telefoonnummers, adres van de zaal, Facebook-link en de tekst van de proefles-knoppen staan op
+        één plaats: <strong>Snel aan de slag → Contactgegevens wijzigen</strong> (of <strong>Instellingen →
+        Contactgegevens</strong>). Wat je hier wijzigt, verschijnt overal op de website, ook onderaan elke pagina.
+        Berichten van het contactformulier worden naar dit e-mailadres gemeld.
+      </p>
+      {% include "core/admin/_guide_figure.html" with src="beheer/handleiding/contactgegevens.png" alt="Het formulier Contactgegevens met het e-mailadres en de telefoonnummers." caption="De contactgegevens." %}
+    </section>
+
+    <section id="paginas" aria-labelledby="paginas-heading">
+      <h2 id="paginas-heading">7. Teksten en foto's op de pagina's</h2>
+      <ol>
+        <li>
+          Ga naar <strong>Pagina's</strong>. Bovenaan staat de startpagina <em>Home</em>: die open je met de drie
+          puntjes naast de titel en dan <strong>Wijzig</strong>. Daaronder staan de andere pagina's. Klik op een
+          pagina (bijvoorbeeld <em>Training</em>) en pas de velden aan.
+        </li>
+        <li>
+          Klik rechtsboven op het gsm-icoontje (<strong>Toon/verberg voorvertoning</strong>) om het resultaat te
+          bekijken. Dat raden we aan, maar het is niet verplicht.
+        </li>
+        <li>
+          Klik onderaan op het pijltje naast <strong>Bewaar concept</strong> en kies <strong>Publiceren</strong>. Pas
+          dan ziet iedereen de wijziging; een concept blijft onzichtbaar.
+        </li>
+      </ol>
+      <p>
+        Een fout gemaakt? Open de pagina, klik rechtsboven op het klokje (<strong>Geschiedenis</strong>) en zet een
+        vorige versie terug. Bij trainingsuren, onderbrekingen, wijzigingen en activiteiten kan dat ook. De vijf vaste
+        pagina's kun je niet verwijderen of offline halen. De trainingsuren op de startpagina en bij Training typ je
+        nergens in: ze komen vanzelf uit het onderdeel Training.
+      </p>
+    </section>
+
+    <section id="trainers" aria-labelledby="trainers-heading">
+      <h2 id="trainers-heading">8. Trainers en veelgestelde vragen</h2>
+      <p>
+        Onder <strong>Trainers</strong> voeg je trainers toe, pas je naam, rol en foto aan of verwijder je iemand.
+        Onder <strong>Veelgestelde vragen</strong> doe je hetzelfde met vragen en antwoorden. De volgorde wijzig je
+        met de knop <strong>Volgorde wijzigen</strong> boven de lijst: versleep een regel aan het handvat links, of
+        gebruik de pijltjestoetsen. De nieuwe volgorde wordt meteen bewaard. Deze wijzigingen zijn meteen zichtbaar;
+        er is geen vorige versie om terug te zetten.
+      </p>
+    </section>
+
+    <section id="afbeeldingen" aria-labelledby="afbeeldingen-heading">
+      <h2 id="afbeeldingen-heading">9. Afbeeldingen</h2>
+      <p>
+        Foto's mogen JPEG, PNG of WebP zijn, maximaal 5 MB en 4000 pixels breed of hoog. Kies een foto in het veld
+        met <strong>Afbeelding kiezen</strong>: daar kun je ook een nieuwe uploaden. Vul altijd de
+        <strong>beschrijving</strong> in: wat staat er op de foto? Die tekst lezen mensen die de foto niet kunnen
+        zien. Gebruik alleen foto's waarvoor de club toestemming heeft.
+      </p>
+    </section>
+
+    <section id="berichten" aria-labelledby="berichten-heading">
+      <h2 id="berichten-heading">10. Berichten van het contactformulier</h2>
+      <p>
+        Wat bezoekers via het contactformulier sturen, staat onder <strong>Berichten</strong>; het menu en het
+        startscherm tonen hoeveel er nieuw zijn. Open een bericht en klik op <strong>Beantwoorden per e-mail</strong>
+        om te antwoorden vanuit je eigen e-mailprogramma. Klik daarna op <strong>Status wijzigen</strong>, kies
+        <strong>Beantwoord</strong> en klik op <strong>Opslaan</strong>. Berichten worden na 12 maanden automatisch gewist.
+      </p>
+      {% include "core/admin/_guide_figure.html" with src="beheer/handleiding/bericht.png" alt="Een geopend bericht met bovenaan de knoppen Beantwoorden per e-mail en Status wijzigen." caption="Een bericht beantwoorden." %}
+    </section>
+
+    <section id="privacy" aria-labelledby="privacy-heading">
+      <h2 id="privacy-heading">11. De privacytekst</h2>
+      <p>
+        Onder het contactformulier staat een korte privacytekst. Je past ze aan op de pagina
+        <strong>Contact</strong>. De website past die tekst nooit zelf aan: verandert de bewaartermijn van berichten,
+        dan moet iemand de tekst met de hand bijwerken.
+      </p>
+    </section>
+
+    <section id="account" aria-labelledby="account-heading">
+      <h2 id="account-heading">12. Je wachtwoord en tweestapsverificatie</h2>
+      <p>
+        Klik linksonder op je naam en kies <strong>Account</strong>. Op het tabblad <strong>Profiel</strong> wijzig
+        je onderaan je wachtwoord. Op het tabblad <strong>Meer acties</strong> vind je
+        <strong>Tweestapsverificatie</strong>: daar stel je een authenticator-app op je gsm in (bijvoorbeeld Microsoft of
+        Google Authenticator): je scant de QR-code en typt voortaan na je wachtwoord ook de code uit de app. Voor
+        redacteurs is dat niet verplicht, maar wel veiliger. Ben je je gsm kwijt, vraag dan een beheerder om je
+        tweestapsverificatie te wissen.
+      </p>
+    </section>
+
+    {% if is_administrator %}
+      <section id="gebruikers" aria-labelledby="gebruikers-heading" class="fy-guide__admin">
+        <h2 id="gebruikers-heading">13. Gebruikers beheren (beheerders)</h2>
+        <ul>
+          <li>
+            <strong>Nieuw account:</strong> <em>Instellingen → Gebruikers → Voeg een gebruiker toe</em>. Vul naam,
+            e-mailadres en een tijdelijk wachtwoord in. Vink op het tabblad <strong>Rollen</strong>
+            <strong>Redacteur</strong> aan, of <strong>Beheerder</strong> voor een beheerder. Bij de eerste
+            aanmelding moet de gebruiker zelf een wachtwoord kiezen. Een beheerder moet daarna ook meteen zelf de
+            tweestapsverificatie instellen; voor een redacteur is die vrijwillig.
+          </li>
+          <li>
+            <strong>Geblokkeerd na foute wachtwoorden:</strong> open de gebruiker, klik bovenaan op de drie puntjes en
+            kies <strong>Aanmelding deblokkeren</strong>.
+          </li>
+          <li>
+            <strong>Gsm kwijt:</strong> klik in de lijst van gebruikers op de drie puntjes naast de gebruiker, kies
+            <strong>Tweestapsverificatie</strong> en verwijder het toestel. De gebruiker stelt daarna een nieuw toestel
+            in.
+          </li>
+          <li>
+            Een account dat niet meer nodig is, verwijder je, of je haalt bij de gebruiker het vinkje bij
+            <strong>Actief</strong> weg.
+          </li>
+        </ul>
+      </section>
+
+      <section id="technisch" aria-labelledby="technisch-heading" class="fy-guide__admin">
+        <h2 id="technisch-heading">14. Technische instellingen (beheerders)</h2>
+        <p>
+          Onder <strong>Instellingen → Technische instellingen</strong> staat hoelang berichten bewaard blijven
+          (standaard 12 maanden). Pas bij een wijziging ook de privacytekst op de pagina Contact aan.
+          <strong>Instellingen → Doorverwijzingen</strong> stuurt een oud webadres door naar een nieuwe pagina.
+        </p>
+        <p>
+          Het startscherm meldt aan beheerders wanneer e-mailmeldingen uit staan of mislukt zijn. E-mail wordt
+          aangezet door wie de server beheert, niet in dit beheer.
+        </p>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

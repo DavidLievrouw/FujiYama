@@ -1,0 +1,21 @@
+{% extends "wagtailadmin/base.html" %}
+{% load wagtailadmin_tags %}
+
+{% block titletag %}Aanmelding deblokkeren{% endblock %}
+
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title="Aanmelding deblokkeren" subtitle=account icon="lock-open" %}
+
+  <div class="nice-padding">
+    <p>
+      Na vijf foute wachtwoorden kan <strong>{{ account }}</strong> zich 15 minuten niet aanmelden. Deblokkeer je de
+      aanmelding, dan kan deze gebruiker het meteen opnieuw proberen, vanaf elk toestel.
+    </p>
+    <p>Doe dit alleen als je zeker weet dat de gebruiker zelf de foute pogingen deed.</p>
+    <form action="" method="post">
+      {% csrf_token %}
+      <button type="submit" class="button">Deblokkeren</button>
+      <a href="{{ edit_url }}" class="button button-secondary">Annuleren</a>
+    </form>
+  </div>
+{% endblock %}

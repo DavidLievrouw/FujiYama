@@ -1,0 +1,15 @@
+{% load wagtailadmin_tags %}
+<section class="w-panel fy-quick-start" aria-labelledby="quick-start-heading">
+  <div class="w-panel__header">
+    <h2 class="w-panel__heading" id="quick-start-heading">Snel aan de slag</h2>
+  </div>
+  <div class="w-panel__content">
+    <p>Wat wil je doen?</p>
+    <ul class="fy-quick-start__actions">
+      {% for action in actions %}
+        <li><a class="button bicolor button--icon fy-quick-start__button" href="{{ action.url }}">{% icon name=action.icon wrapped=1 %}{{ action.label }}</a></li>
+      {% endfor %}
+    </ul>
+    <p>Twijfel je hoe iets werkt? Lees de <a href="{{ guide_url }}">handleiding</a>.</p>
+  </div>
+</section>

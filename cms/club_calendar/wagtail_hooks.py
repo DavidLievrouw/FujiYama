@@ -1,15 +1,22 @@
 """The Kalender admin: single-day activities with revisions, edited under the schedule lock (R31, R33, R40, §9c.5)."""
 
+from datetime import timedelta
+
 from django import forms
+from django.urls import reverse
+from wagtail import hooks
 from wagtail.admin.panels import FieldPanel, FieldRowPanel, HelpPanel, MultiFieldPanel, ObjectList
 from wagtail.admin.ui.tables import Column
 from wagtail.snippets.models import register_snippet
 from wagtail.snippets.views.snippets import SnippetViewSet
 
+from core.dashboard import DashboardNotice
+from training import clock
 from training.views import LockedCreateView, LockedDeleteView, LockedEditView
 
 from .forms import CalendarEventForm
 from .models import CalendarEvent
+from .presentation import last_day
 
 
 def _status(event: CalendarEvent) -> str:
@@ -72,3 +79,31 @@ class CalendarEventViewSet(SnippetViewSet):
 
 
 register_snippet(CalendarEventViewSet)
+
+
+def has_upcoming_activities() -> bool:
+    """Whether the default calendar window (today until the end of next month, R35) shows any activity."""
+    today = clock.today()
+    next_month = today.replace(day=1) + timedelta(days=32)
+    return CalendarEvent.objects.filter(
+        visible=True,
+        cancelled=False,
+        date__gte=today,
+        date__lte=last_day(next_month.year, next_month.month),
+    ).exists()
+
+
+@hooks.register("construct_homepage_panels")
+def add_no_activities_notice(request, panels):
+    if request.user.has_perm("club_calendar.add_calendarevent") and not has_upcoming_activities():
+        panels.append(
+            DashboardNotice(
+                "no-activities",
+                "Er staan geen activiteiten gepland",
+                "Tot het einde van volgende maand staat er geen activiteit in de kalender. Klopt dat niet, "
+                "voeg dan een activiteit toe.",
+                reverse("wagtailsnippets_club_calendar_calendarevent:add"),
+                "Activiteit toevoegen",
+                order=15,
+            )
+        )

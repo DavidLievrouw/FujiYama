@@ -1,19 +1,32 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import re_path
+from django.template.response import TemplateResponse
+from django.templatetags.static import static
+from django.urls import path, re_path, reverse
+from django.utils.functional import cached_property
+from django.utils.html import format_html
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from wagtail import hooks
+from wagtail.admin.menu import MenuItem
+from wagtail.admin.widgets.button import HeaderButton
+from wagtail.documents.wagtail_hooks import DocumentsSummaryItem
 from wagtail.models import Page
 from wagtail.snippets.models import register_snippet
+from wagtail.snippets.views.snippets import IndexView as SnippetIndexView
 from wagtail.snippets.views.snippets import SnippetViewSet
 from wagtail_2fa import views as otp_views
 
 from training.models import FaqItem
 
+from .admin_links import ClubInformationEditView, ViewOnSiteCreateView, ViewOnSiteEditView
+from .dashboard import QuickStartPanel
 from .models import CorePage, HomePage, Trainer, User
 
 CORE_PAGE_PROTECTED = "Deze pagina hoort bij de vaste pagina's van de website en kan niet worden {action}."
+HIDDEN_MAIN_MENU_ITEMS = {"documents", "reports", "help"}
+HIDDEN_SETTINGS_MENU_ITEMS = {"workflows", "workflow-tasks", "sites", "collections", "groups"}
+REORDER_LABEL = "Volgorde wijzigen"
 
 
 def _is_core_page(page) -> bool:
@@ -59,6 +72,21 @@ def protect_bulk_actions(request, action_type, objects, action_class_instance):
     return None
 
 
+class OrderableIndexView(SnippetIndexView):
+    """The order of trainers and questions matters on the site, so reordering is a visible button, not hidden in "…"."""
+
+    @cached_property
+    def header_buttons(self):
+        buttons = list(super().header_buttons)
+        if self.reorder_button:
+            buttons.append(HeaderButton(REORDER_LABEL, url=self.reorder_button.url, icon_name="list-ul", priority=20))
+        return buttons
+
+    @cached_property
+    def header_more_buttons(self):
+        return [button for button in super().header_more_buttons if button is not self.reorder_button]
+
+
 class TrainerViewSet(SnippetViewSet):
     model = Trainer
     icon = "user"
@@ -66,6 +94,9 @@ class TrainerViewSet(SnippetViewSet):
     menu_name = "trainers"
     menu_order = 200
     add_to_admin_menu = True
+    index_view_class = OrderableIndexView
+    add_view_class = ViewOnSiteCreateView
+    edit_view_class = ViewOnSiteEditView
     list_display = ["name", "role"]
 
 
@@ -76,6 +107,9 @@ class FaqItemViewSet(SnippetViewSet):
     menu_name = "veelgestelde-vragen"
     menu_order = 210
     add_to_admin_menu = True
+    index_view_class = OrderableIndexView
+    add_view_class = ViewOnSiteCreateView
+    edit_view_class = ViewOnSiteEditView
     list_display = ["question"]
 
 
@@ -110,9 +144,50 @@ class OwnerGuardedDeviceDeleteView(otp_views.DeviceDeleteView):
 
 
 @hooks.register("construct_main_menu")
-def hide_documents_menu(request, menu_items):
-    # Wagtail's admin needs the documents app, but the site has no document library (editors upload images only).
-    menu_items[:] = [item for item in menu_items if item.name != "documents"]
+def simplify_main_menu(request, menu_items):
+    # Simplified admin (§6a): developer features are hidden for everyone. Hiding is not the protection; the server
+    # permissions stay as they are. Wagtail needs the documents app, but the site has no document library.
+    menu_items[:] = [item for item in menu_items if item.name not in HIDDEN_MAIN_MENU_ITEMS]
+
+
+@hooks.register("construct_settings_menu")
+def simplify_settings_menu(request, menu_items):
+    menu_items[:] = [item for item in menu_items if item.name not in HIDDEN_SETTINGS_MENU_ITEMS]
+
+
+@hooks.register("register_admin_menu_item")
+def register_guide_menu_item():
+    return MenuItem("Handleiding", reverse("handleiding"), name="handleiding", icon_name="help", order=11000)
+
+
+@hooks.register("construct_homepage_summary_items", order=100)
+def hide_documents_summary(request, summary_items):
+    summary_items[:] = [item for item in summary_items if not isinstance(item, DocumentsSummaryItem)]
+
+
+@hooks.register("construct_homepage_panels")
+def add_quick_start_panel(request, panels):
+    panel = QuickStartPanel(request.user)
+    if panel.actions:
+        panels.append(panel)
+
+
+@hooks.register("insert_global_admin_css")
+def admin_css():
+    return format_html('<link rel="stylesheet" href="{}">', static("beheer/beheer.css"))
+
+
+def guide_view(request):
+    return TemplateResponse(
+        request,
+        "core/admin/handleiding.html",
+        {"page_title": "Handleiding", "is_administrator": request.user.is_superuser},
+    )
+
+
+@hooks.register("register_admin_urls")
+def register_guide_url():
+    return [path("handleiding/", guide_view, name="handleiding")]
 
 
 @hooks.register("register_admin_urls", order=-100)
@@ -126,5 +201,11 @@ def guarded_two_factor_urls():
             r"^2fa/devices/(?P<pk>\d+)/remove$",
             OwnerGuardedDeviceDeleteView.as_view(),
             name="wagtail_2fa_device_remove",
+        ),
+        # Same path as wagtail.contrib.settings' edit view, so saving the club information links to the website.
+        path(
+            "settings/core/clubinformation/<int:pk>/",
+            ClubInformationEditView.as_view(),
+            {"app_name": "core", "model_name": "clubinformation"},
         ),
     ]

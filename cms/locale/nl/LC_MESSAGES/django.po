@@ -1,0 +1,142 @@
+# Our own Dutch wording for English words in Wagtail's admin (§6a, PLAN-2.md "Admin language").
+# Only words an editor or administrator sees on the screens of the simplified menu. Keep this list small and
+# re-check it at every Wagtail upgrade (core/tests/test_admin.py fails on the listed English words).
+# After editing: uv run python manage.py compile_admin_messages --settings=fujiyama.settings.test
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: nl\n"
+
+# wagtail.admin
+msgid "Dashboard"
+msgstr "Startscherm"
+
+msgid "Site summary"
+msgstr "Overzicht van de website"
+
+msgid "Bulk actions"
+msgstr "Acties voor de selectie"
+
+msgid "Live"
+msgstr "Gepubliceerd"
+
+msgid "live"
+msgstr "gepubliceerd"
+
+msgid "Live version"
+msgstr "Gepubliceerde versie"
+
+msgid "View live"
+msgstr "Bekijk op de website"
+
+msgid "Compare with live version"
+msgstr "Vergelijk met de gepubliceerde versie"
+
+msgid "Visit the live page"
+msgstr "Bekijk op de website"
+
+msgid "Visible to all. Visit the live page"
+msgstr "Zichtbaar voor iedereen. Bekijk op de website."
+
+msgid "Private. Visit the live page"
+msgstr "Afgeschermd. Bekijk op de website."
+
+msgid "Once live anyone can view"
+msgstr "Na publicatie kan iedereen deze pagina bekijken"
+
+msgid "Choose who can view the live version of this page"
+msgstr "Kies wie de gepubliceerde pagina kan bekijken"
+
+msgid "Error 404"
+msgstr "Pagina niet gevonden"
+
+msgid "Error 404: Page not found"
+msgstr "Pagina niet gevonden"
+
+msgid "Go to Wagtail admin"
+msgstr "Naar het startscherm van het beheer"
+
+msgid "Sign in to Wagtail"
+msgstr "Aanmelden bij het beheer"
+
+msgid "Theme preferences"
+msgstr "Weergave"
+
+msgid "Default"
+msgstr "Standaard"
+
+msgid "Administrators have full access to manage any object or setting."
+msgstr "Beheerders hebben volledige rechten op alle onderdelen en instellingen."
+
+msgid "Checks"
+msgstr "Controles"
+
+msgid "Toggle checks"
+msgstr "Controles tonen/verbergen"
+
+msgid "active"
+msgstr "actief"
+
+msgid ""
+"The root level is where you can add new sites to your Wagtail installation. "
+"Pages created here will not be accessible at any URL until they are "
+"associated with a site."
+msgstr ""
+"Dit is het hoogste niveau, boven de website. De pagina's van de website staan onder Home; maak hier geen "
+"nieuwe pagina's aan."
+
+msgid ""
+"JavaScript is required to use Wagtail, but it is currently disabled.<br /> "
+"Here are the <a href=\"https://www.enable-javascript.com/\" "
+"target=\"_blank\" rel=\"noreferrer\">instructions how to enable JavaScript "
+"in your web browser</a>."
+msgstr ""
+"Het beheer werkt alleen met JavaScript, en dat staat nu uit in je browser.<br /> "
+"Zet JavaScript aan in de instellingen van je browser en laad de pagina opnieuw."
+
+# wagtail.users
+msgid "Admin"
+msgstr "Beheerder"
+
+msgid "Administrator"
+msgstr "Beheerder"
+
+msgid "admin theme"
+msgstr "kleuren van het beheer"
+
+msgid "Enable custom keyboard shortcuts specific to Wagtail."
+msgstr "Gebruik sneltoetsen in het beheer."
+
+# wagtail_2fa
+msgid "Manage your 2FA devices"
+msgstr "Tweestapsverificatie"
+
+msgid "Add or remove devices for 2 factor authentication."
+msgstr "Stel je authenticator-app in of verwijder hem."
+
+msgid "Manage 2FA"
+msgstr "Tweestapsverificatie"
+
+msgid "Registered 2FA devices"
+msgstr "Tweestapsverificatie"
+
+msgid "There are no devices for this user."
+msgstr "Er is nog geen authenticator-app ingesteld."
+
+msgid "Add new 2FA device"
+msgstr "Authenticator-app toevoegen"
+
+msgid "New device"
+msgstr "Authenticator-app toevoegen"
+
+msgid "Delete 2FA device"
+msgstr "Authenticator-app verwijderen"
+
+msgid "Remove device"
+msgstr "Authenticator-app verwijderen"
+
+msgid "Do you want to delete the device?"
+msgstr "Wil je deze authenticator-app verwijderen?"
+
+msgid "Update device"
+msgstr "Naam wijzigen"

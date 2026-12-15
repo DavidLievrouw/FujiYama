@@ -1,0 +1,20 @@
+/* Small additions to Wagtail's admin for the club's editors (§6a). Loaded on every admin page. */
+
+.fy-quick-start__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.fy-quick-start__button.button {
+  min-height: 3.5rem;
+  padding-inline-end: 1.5rem;
+  font-size: 1.05rem;
+}
+
+.fy-notice .w-panel__content p {
+  margin: 0 0 0.5rem;
+}
