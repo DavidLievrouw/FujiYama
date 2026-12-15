@@ -1,6 +1,6 @@
 # Fuji-Yama Karate Wachtebeke – Phase 2: responsive site with a CMS
 
-Status: **M1–M5 built** (see the status paragraphs under §8); M6–M8 remain. Owner decisions and analyst review are
+Status: **M1–M5 built and approved** (see the status paragraphs under §8); M6–M8 remain. Owner decisions and analyst review are
 complete; the analyst review of M6–M8 (after M5) is recorded in §9b/§9c and the milestone texts. Phase 1 (the
 approved mock-up) is described in [`PLAN.md`](PLAN.md). **§9b holds the accepted decisions: where it differs from an
 older sentence in this document, §9b wins.** Accepted refinements are merged into the relevant sections; §9c supplies
@@ -612,8 +612,8 @@ and 1440 px for the normal state, "Nu training" (16/12 20:00) and the running br
 clock: no overflow, no console errors; the first-login flow in the browser at 390 and 1440 px. Not verified:
 Lighthouse (M6). Pitfalls are recorded in `AGENTS.md` (entries marked M4).
 
-**Status (M5):** M5 implemented on branch `m5-calendar` (branched from `m4-training-home`), **awaiting the owner's
-review**. Built: `CalendarEvent` (`club_calendar/0002`: title, category, one date, required start, optional later end,
+**Status (M5):** M5 implemented on branch `m5-calendar` (branched from `m4-training-home`, pushed), **approved by the
+owner**. Built: `CalendarEvent` (`club_calendar/0002`: title, category, one date, required start, optional later end,
 "Voor wie?", stored venue prefilled from the club venue, description, "Zichtbaar op de website", "Geannuleerd",
 revisions) with a top-level admin menu "Kalender" (editors: add/change/delete/view; serialized writes like the
 schedule). `training/events.py` now feeds visible events to the engine (R4). Validation (`training/rules.py`):
@@ -658,8 +658,8 @@ OK at the end (R58).
 
 **Git state**
 - M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home`, M5 on `m5-calendar`
-  (each branched from the previous one, commits on top). M1–M4 are pushed and approved; M5 awaits the owner's review.
-  After approval, unless the owner says they were merged, branch M6 from the M5 branch:
+  (each branched from the previous one, commits on top). M1–M5 are pushed and approved. Unless the owner says they
+  were merged, branch M6 from the M5 branch:
   `git checkout -b m6-hardening` (name per R58). Never merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
