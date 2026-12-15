@@ -488,7 +488,7 @@ bulk/direct actions. Administrators retain the ability to unpublish (R46).
 | M3 | Training engine | Models, `sessions_between`, admin validation (R5, R6), effective-dated hours workflow and historical protection (R30), unit tests (summer break, week off, replacement, audience per group, event precedence R4, restart date per group, current-session start/end boundaries R29, permanent changes preserving past hours R30, past closure/override corrections R38, DST, year boundary). |
 | M4 | Training page and home hours | Rendered from the engine; "komende trainingen", break banner, "volgende training" per group (R12), "Nu training" while a session is in progress (R29). |
 | M5 | Calendar | Single-day activities (R40), derived entries from closures/overrides, month navigation, "Toon meer" window (R3), multi-month closures (R32), visible cancellation (R33). Website calendar only (R35). |
-| M6 | Hardening and quality | Security headers incl. admin path (R16), jobs (R7), message retention purge (already delivered in M2: verify only), sitemap, Lighthouse and screenshots at 390/1440 px, simplified admin (dashboard quick tasks, hidden developer menus), resource measurement (R20), README (backup/restore information, break-glass procedure), Dutch editor guide with screenshots as an admin page `/beheer/handleiding/` (§6a), and a usability test with the actual editor. |
+| M6 | Hardening and quality | Security headers incl. admin path (R16), jobs (R7), message retention purge (already delivered in M2: verify only), sitemap, Lighthouse and screenshots at 390/1440 px, simplified admin (dashboard quick tasks, hidden developer menus), resource measurement (R20), README (backup/restore information, break-glass procedure), Dutch editor guide with screenshots as an admin page `/beheer/handleiding/` (§6a), and a usability test with the actual editor (script, tasks and pass rule in the M6 hand-over). |
 | M7 | Security hardening and statistics | Security review and hardening beyond M6 (R60): dependency and image vulnerability checks, `check --deploy`, permission and upload audit, scripted attack probes, headers and cookies re-verified. Self-hosted ALTCHA proof of work on the contact form (R61). Self-hosted, cookieless Matomo (R59): service, database, tracker, CSP origin, privacy sentence, exclusions, tests. Developed and verified locally only. |
 | M8 | Go-live preparation | First production deployment and cutover from the mock-up (R53), content review by the owner, final approval on dalion.eu, handover. The DNS/hostname migration is out of scope; check the domain registrar and the `info@` mailbox (R10). |
 
@@ -691,6 +691,16 @@ OK at the end (R58).
 - M6 (§8): hardening and quality (headers incl. the admin path, jobs, sitemap, Lighthouse and screenshots at 390/1440 px,
   simplified admin, resource measurement, README, Dutch editor guide, usability test). `/kalender/YYYY/MM/` month
   pages are indexable but not listed in `sitemap.xml` (§9c.10); the sitemap lists the five core pages.
+- **Usability test (owner decision after M5):** the agent writes a Dutch test script and results form
+  (`docs/usability-test.md`, no personal data). Preparation in the script: fresh seed, the owner creates an editor
+  account for the editor (2FA optional, R13) and sends one test message through the public contact form. The owner
+  sits with the editor at the local stack and observes without helping while the editor does six tasks: (1) add a
+  period without training, (2) add an activity, (3) move one training to another time, (4) change a trainer's photo,
+  (5) mark the contact message as answered, (6) change a phone number in the club information. A task passes when the
+  result is correct (on the public site; for task 5 in the message list), reached without help, within 5 minutes. The
+  owner records pass/fail and remarks per task in the form; the agent fixes the problems found (and updates the
+  guide), the owner checks the fixes, and only then is M6 accepted. The test runs at the end of M6, after the guide
+  exists; no retest with the editor is required unless the owner asks for one.
 - Editor features promised in §6a/§9 and not built yet (analyst review after M5; defaults the owner may veto):
   - **"Snel aan de slag"** dashboard panel for everyone, four large buttons: *Geen training toevoegen* (new
     closure), *Activiteit toevoegen* (new calendar activity), *Training verplaatsen of vervangen* (new one-off
