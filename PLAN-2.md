@@ -652,7 +652,7 @@ OK at the end (R58).
   `INITIAL_ADMIN_EMAIL`; slots start on the seeding day; Kerstvakantie 19/12/2026–02/01/2027, juniors cancelled 06/01/2027, the real activities of the M5 status). Rebuild after code
   changes with `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`. Mail goes to Mailpit at
   <http://localhost:8025>.
-- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (321 pass, 1 skipped, about 4.5 minutes),
+- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (325 pass, 1 skipped, about 4.5 minutes),
   `uv run ruff check .`, `uv run ruff format --check .`.
 
 **Code map (`cms/`)**
