@@ -90,7 +90,9 @@
   changes and year boundaries.
 - Admin: Dutch UI, separate path (`/beheer/`), HTTPS only, throttled login, roles (administrators manage users, editors
   do not). Editors can never break the layout: structured fields and blocks instead of free HTML.
-- Public pages are server-rendered and work without JavaScript; JS only enhances (menu, tooltips, form).
+- Public pages are server-rendered and work without JavaScript; JS only enhances (menu, tooltips, form). The one
+  exception, from M7: sending the contact form needs JavaScript for ALTCHA; without it a Dutch notice points to the
+  club e-mail and phone numbers (PLAN-2.md, R61).
 - **Contact form:** messages are stored in the admin (visible to administrators and editors, deleted after 12 months);
   e-mail notifications go to the club contact address in site settings and are switched on through SMTP environment
   variables once an account exists. CSRF, honeypot, rate limit; from M7 also a self-hosted ALTCHA proof of work
