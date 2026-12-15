@@ -15,6 +15,8 @@ handler500 = "core.views.server_error"
 
 urlpatterns = [
     path("healthz", views.healthz, name="healthz"),
+    path("robots.txt", views.robots_txt, name="robots_txt"),
+    path("sitemap.xml", views.sitemap_xml, name="sitemap_xml"),
     # Replaces Wagtail's own account page (same path and name), with the same admin decorators.
     path(
         f"{settings.ADMIN_PATH}account/",

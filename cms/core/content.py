@@ -12,6 +12,11 @@ OVER_ONS_HISTORY = (
 
 HOME = {
     "title": "Home",
+    "seo_title": "Shotokan karate voor jong en oud",
+    "search_description": (
+        "Karateclub in Wachtebeke. Shotokan karate, discipline en zelfverdediging voor iedereen vanaf 6 jaar. "
+        "Drie gratis proeflessen."
+    ),
     "hero_kanji": "空手道",
     "hero_kanji_tooltip": (
         "空手道 (karate-dō) betekent “de weg van de lege hand”: 空 leeg, 手 hand, 道 weg. Karate wordt zonder "
@@ -54,6 +59,8 @@ HOME = {
 TRAINING = {
     "title": "Training",
     "slug": "training",
+    "seo_title": "Trainingen",
+    "search_description": "Trainingsuren, locatie en veelgestelde vragen van Fuji-Yama Karate Wachtebeke.",
     "hero_kanji": "稽古",
     "hero_kanji_tooltip": "稽古 (keiko) betekent “training”. Letterlijk: het oude (de overlevering) bestuderen.",
     "hero_kicker": "Training",
@@ -74,6 +81,8 @@ TRAINING = {
 CALENDAR = {
     "title": "Kalender",
     "slug": "kalender",
+    "seo_title": "Kalender",
+    "search_description": "Activiteiten en evenementen van Fuji-Yama Karate Wachtebeke.",
     "hero_kanji": "暦",
     "hero_kanji_tooltip": "暦 (koyomi) betekent “kalender”.",
     "hero_kicker": "Kalender",
@@ -84,6 +93,8 @@ CALENDAR = {
 ABOUT = {
     "title": "Over ons",
     "slug": "over-ons",
+    "seo_title": "Over ons",
+    "search_description": "Maak kennis met onze club, onze trainers en de geschiedenis van karate.",
     "hero_kanji": "道場",
     "hero_kanji_tooltip": (
         "道場 (dōjō) betekent “plaats waar de weg wordt beoefend”: de trainingsruimte. Bij het binnenkomen buig je."
@@ -112,6 +123,8 @@ ABOUT = {
 CONTACT = {
     "title": "Contact",
     "slug": "contact",
+    "seo_title": "Contact",
+    "search_description": "Neem contact op voor meer informatie of om je in te schrijven voor een proefles.",
     "hero_kanji": "連絡",
     "hero_kanji_tooltip": "連絡 (renraku) betekent “contact”, of “in verbinding blijven”.",
     "hero_kicker": "Contact",

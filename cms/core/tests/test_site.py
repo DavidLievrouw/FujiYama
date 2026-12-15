@@ -1,3 +1,4 @@
+import re
 from unittest import mock
 
 import pytest
@@ -70,3 +71,50 @@ def test_admin_login_page_is_reachable(client, db):
 def test_admin_is_not_served_outside_beheer(client, home):
     assert client.get("/admin/").status_code == 404
     assert client.get("/django-admin/").status_code == 404
+
+
+def test_robots_txt_allows_all_but_admin(client, db):
+    response = client.get("/robots.txt")
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("text/plain")
+    body = response.content.decode()
+    assert "User-agent: *\nDisallow: /beheer/\n" in body
+    assert "Sitemap: http://testserver/sitemap.xml" in body
+    assert "noindex" not in body.lower()
+
+
+def test_sitemap_lists_the_five_live_core_pages_only(client, home):
+    response = client.get("/sitemap.xml")
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("application/xml")
+    body = response.content.decode()
+    locations = re.findall(r"<loc>([^<]+)</loc>", body)
+    assert locations == [
+        "http://testserver/",
+        "http://testserver/training/",
+        "http://testserver/contact/",
+        "http://testserver/kalender/",
+        "http://testserver/over-ons/",
+    ]
+    assert body.count("<lastmod>") == 5
+
+
+SEO = {
+    "/": ("Shotokan karate voor jong en oud", "Karateclub in Wachtebeke. Shotokan karate"),
+    "/training/": ("Trainingen", "Trainingsuren, locatie en veelgestelde vragen"),
+    "/kalender/": ("Kalender", "Activiteiten en evenementen"),
+    "/over-ons/": ("Over ons", "Maak kennis met onze club"),
+    "/contact/": ("Contact", "Neem contact op voor meer informatie"),
+}
+
+
+@pytest.mark.parametrize("path", SEO)
+def test_seeded_seo_title_and_description(client, home, path):
+    title, description = SEO[path]
+    body = client.get(path).content.decode()
+    assert f"<title>{title} | Fuji-Yama Karate Wachtebeke</title>" in body
+    assert re.search(rf'<meta name="description" content="{description}[^"]*\." />', body)
+    assert f'<meta property="og:title" content="{title}" />' in body
+    assert re.search(rf'<meta property="og:description" content="{description}[^"]*\." />', body)
+    assert f'<meta property="og:url" content="http://testserver{path}" />' in body
+    assert "noindex" not in body
