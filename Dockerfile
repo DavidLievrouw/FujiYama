@@ -39,6 +39,7 @@ CMD ["serve"]
 
 FROM nginx:1.31.10-alpine3.24 AS web
 COPY --from=cms /app/staticfiles /srv/static
+COPY docker/errors/ /srv/_errors/
 COPY docker/nginx.conf.template /etc/nginx/nginx.conf.template
 COPY docker/security-headers.conf docker/security-headers-admin.conf docker/proxy-cms.conf /etc/nginx/
 COPY docker/web-entrypoint.sh /usr/local/bin/web-entrypoint.sh
@@ -47,7 +48,7 @@ COPY docker/web-entrypoint.sh /usr/local/bin/web-entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/web-entrypoint.sh \
     && chmod 755 /usr/local/bin/web-entrypoint.sh \
     && mkdir -p /media && chown 10001:10001 /media \
-    && chmod -R a+rX /srv/static /etc/nginx
+    && chmod -R a+rX /srv/static /srv/_errors /etc/nginx
 USER nginx
 EXPOSE 80
 ENTRYPOINT ["/usr/local/bin/web-entrypoint.sh"]

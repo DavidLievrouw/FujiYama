@@ -73,12 +73,17 @@ http {
     client_header_timeout 15s;
     keepalive_timeout 30s;
 
-    error_page 429 = @rate_limited;
+    # nginx's own errors (R55): static Dutch pages from the web image, linking the unhashed stylesheet and font
+    # paths (collectstatic keeps the originals next to the hashed copies). The status code is kept.
+    error_page 429 /_errors/429.html;
+    error_page 413 /_errors/413.html;
+    error_page 502 503 504 /_errors/unavailable.html;
 
-    location @rate_limited {
+    location ^~ /_errors/ {
+      internal;
+      root /srv;
+      add_header Cache-Control "no-store" always;
       include /etc/nginx/security-headers.conf;
-      default_type text/html;
-      return 429 '<!doctype html><html lang="nl-BE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Even geduld</title></head><body><main><h1>Even geduld</h1><p>Er waren te veel pogingen na elkaar. Wacht een paar minuten en probeer het opnieuw.</p><p><a href="/">Terug naar Home</a></p></main></body></html>';
     }
 
     # Container healthcheck for nginx itself (loopback only); the application check is the proxied /healthz.
