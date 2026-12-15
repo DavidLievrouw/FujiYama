@@ -441,8 +441,8 @@ All workflows start the same way: open `https://…/beheer/`, sign in, use the d
 2. Trainers/bestuur: *Trainers → Nieuwe trainer* (name, role, photo with description, short bio, order). Use
    *Verwijderen* with confirmation to remove a trainer, or change the order field to reorder the list. There is no
    fixed trainer count. *Opslaan* updates the cards on **Over ons** immediately; these cards are not shown on Home.
-3. For page-field changes: *Voorbeeld* → *Publiceren*. Trainer-list changes have their own save/revision workflow
-   and do not require republishing the page (R15, R36).
+3. For page-field changes: *Voorbeeld* → *Publiceren*. Trainer-list changes are saved directly (no revision history,
+   owner decision after M5) and do not require republishing the page (R15, R36).
 
 ### Contact
 1. *Instellingen → Contactgegevens*: e-mail, phone numbers (name + number), address, map link, Facebook link. Saved once;
@@ -552,8 +552,8 @@ permissions. Deviations and assumptions (analyst defaults, to confirm):
 - **R4 event seam:** `CalendarEvent` is an M5 model. The engine already resolves events (`EventData`; an event only wins
   over a *replaced* session of the same start time and covers only its groups; the lowest id wins), but
   `training/events.py::visible_events_between()` returns nothing until M5 plugs the real source in.
-- **R15 gap:** trainers and FAQ items (M2) are `Orderable` without revisions; the plan says they have revisions.
-  Outside M3, not changed. Decide with the owner whether it matters.
+- **R15 gap (resolved after M5):** trainers and FAQ items (M2) are `Orderable` without revisions. The owner chose to
+  drop revisions for them; R15 now says so.
 - A replacement ("vervangen") requires a category; a title is required for a replacement (model `clean`).
 - Slot overlap is rejected per group, weekday and validity range; different groups may overlap. Sunday 02:00–02:59
   hours are rejected (spring DST). Autumn ambiguous times use the first occurrence.
@@ -730,8 +730,8 @@ OK at the end (R58).
 - Not verified: real client IP behind nginx-proxy-manager, production MariaDB capabilities, Lighthouse, real SMTP
   delivery.
 - Deferred: static nginx error pages and the "Aanmelding deblokkeren" view (§9.3) go into M6; full R42 device-guard
-  coverage goes into the M7 authorisation audit (R60); R15 revisions for trainers and FAQ items (see the M3 status)
-  are an open owner question.
+  coverage goes into the M7 authorisation audit (R60). Trainers and FAQ items stay without revisions (R15, owner
+  decision after M5).
 - Ask the owner one question at a time for any product, content or data-model decision not settled in the plan.
 - The plan has M7 (security hardening, R60, and self-hosted cookieless Matomo, R59) and go-live is M8. Nothing of M7
   exists yet: do not add analytics or a third-party origin before M7.
@@ -867,7 +867,7 @@ already passed.
 | R12 | "Volgende training" (home) | One line **per group**, e.g. "Senioren: woensdag 16/12, 19:30 – 21:00". A session already in progress stays highlighted as **"Nu training — tot 21:00"** until it ends, then the next session is shown (R29). Cancelled and closed dates are skipped; a changed time shows the new time with a note; a replacement shows its title (e.g. "Gordelexamen, zaterdag 23/01, 10:00", the winning event per R4), including while it is in progress. During a break the line reads "Hervatting op woensdag 6 januari" (restart date per R6). Groups with the same current or next training may be shown as one line. Computed by the shared schedule function. |
 | R13 | Accounts | Custom user model with the **e-mail address as login name**, created in M1 (cannot be changed later); Dutch labels. Roles: **Administrator** (Wagtail superuser) and **Redacteur** (group, no user or technical-settings permissions). **Any administrator can create other administrators and editors**; there is no public registration. 2FA is required for every administrator (via `wagtail-2fa`) and optional for editors. Everyone manages their own authenticator; only 2FA-verified administrators can reset other users' devices (R42). Enforce the required/optional policy with `WAGTAIL_2FA_REQUIRED=True` and `wagtail_2fa.middleware.VerifyUserPermissionsMiddleware`; editors do not receive the permission that makes 2FA mandatory. The package's default `False` does not enforce the required-administrator policy. Recommend at least two administrators so nobody is locked out; the documented break-glass `manage.py` procedure remains. |
 | R14 | Contact form | Custom `ContactMessage` model (name, e-mail, message, received at, status *Nieuw / Beantwoord*, notification metadata from R27) and a normal Django form on the Contact page; **not** Wagtail's form builder. Protection/limits are fixed in R48. Retention (default 12 months) is administrator-only; the daily job purges message and notification metadata together. Never log message content. *Berichten* has a badge counting **Nieuw**, dashboard panel, "Beantwoorden" mailto button, manual *Beantwoord* tick and notification overview. Opening a message does not mark it answered; no additional read-tracking state. E-mail uses SMTP environment variables, with the club contact address as recipient (R26). |
-| R15 | Drafts and revisions | **Pages** (Home, Training, Kalender, Over ons, Contact) have drafts, optional preview and revisions (R47). **Events, slots, closures, overrides, trainers and FAQ items** have revisions but no drafts or preview; events have a visibility checkbox. Use `RevisionMixin` and Dutch snippet admin. Models with group selections use `ClusterableModel` and `ParentalManyToManyField`, preserving groups in revisions. Restores must obey current validation, including R30 historical protection and valid related-object references; revisions never bypass those rules. Past events, closures and overrides remain editable (R31, R38). Deletion has normal confirmation, not deleted-record recovery; the explicit full reset erases revisions too (R49). |
+| R15 | Drafts and revisions | **Pages** (Home, Training, Kalender, Over ons, Contact) have drafts, optional preview and revisions (R47). **Events, slots, closures and overrides** have revisions but no drafts or preview; events have a visibility checkbox. **Trainers and FAQ items** have no revisions, drafts or preview (owner decision after M5): changes are saved directly and deletion asks for confirmation. Use `RevisionMixin` and Dutch snippet admin. Models with group selections use `ClusterableModel` and `ParentalManyToManyField`, preserving groups in revisions. Restores must obey current validation, including R30 historical protection and valid related-object references; revisions never bypass those rules. Past events, closures and overrides remain editable (R31, R38). Deletion has normal confirmation, not deleted-record recovery; the explicit full reset erases revisions too (R49). |
 | R16 | CSP and headers | Public pages keep the strict CSP of `docker/security-headers.conf` (set by nginx). **No nonce**: JSON-LD (`application/ld+json`) is not executed, so it needs none (this replaces "nonce-based" in §7). The Wagtail userbar is **not** rendered on public pages. `/beheer/` gets its own nginx header block: a relaxed CSP as Wagtail's admin needs (tested, no third-party origins), `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` so the admin preview frame works. Django does not set the headers nginx sets; Django keeps secure-cookie settings. |
 | R17 | Throttling | `django-axes` 9.x for password logins: **five failures → 15-minute block per IP/canonical e-mail combination**, successful sign-in resets the counter, blocked attempts do not extend the block, and an administrator can unlock earlier (R39, implementation details in §9.3). Dutch lockout response, persisted database counters and server-side administrator-only reset. OTP keeps its own throttling. The nginx rate limit on the login URL remains a separate transport safeguard, not a replacement for the combination-based counter. Client IP handling: see R19. |
 | R18 | Caching | **No nginx micro-cache** at first (CSRF tokens and the time-relative "Volgende training" conflict with it). Static files are hashed (`ManifestStaticFilesStorage`) with long cache lifetimes. Add caching only if measurements (Lighthouse, load) require it, and then never for `/beheer/`, the contact page or logged-in users. |
@@ -993,7 +993,8 @@ R50–R61 are listed in the order they were decided, not numerically.
   All public slugs/menu labels remain fixed. Editor Edit/Publish alone is insufficient: protect deletion, movement,
   unpublication and expiry in permissions **and** direct/bulk action handlers. Do not grant page Add permission.
   Publishing without preview is permitted. Test forged POSTs, not only hidden buttons.
-- Grant editors CRUD/revision access to schedule, activities, trainers and FAQ; list/status access to messages;
+- Grant editors CRUD/revision access to schedule and activities, CRUD access to trainers and FAQ (no revisions, R15);
+  list/status access to messages;
   image management; and club-information settings. Training groups are the exception: editors may only edit a
   group's age label, note and order, never add, delete or rename one (R50, enforced on crafted POSTs and restores).
   Technical retention settings and users are administrator-only,
