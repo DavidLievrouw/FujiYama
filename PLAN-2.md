@@ -490,7 +490,7 @@ bulk/direct actions. Administrators retain the ability to unpublish (R46).
 | M5 | Calendar | Single-day activities (R40), derived entries from closures/overrides, month navigation, "Toon meer" window (R3), multi-month closures (R32), visible cancellation (R33). Website calendar only (R35). |
 | M6 | Hardening and quality | Security headers incl. admin path (R16), jobs (R7), message retention purge (already delivered in M2: verify only), sitemap, Lighthouse and screenshots at 390/1440 px, simplified admin (dashboard quick tasks, hidden developer menus), resource measurement (R20), README (backup/restore information, break-glass procedure), Dutch editor guide with screenshots as an admin page `/beheer/handleiding/` (§6a), and a usability test with the actual editor (script, tasks and pass rule in the M6 hand-over). |
 | M7 | Security hardening and statistics | Security review and hardening beyond M6 (R60): dependency and image vulnerability checks, `check --deploy`, permission and upload audit, scripted attack probes, headers and cookies re-verified. Self-hosted ALTCHA proof of work on the contact form (R61). Self-hosted, cookieless Matomo (R59): service, database, tracker, CSP origin, privacy sentence, exclusions, tests. Developed and verified locally only. |
-| M8 | Go-live preparation | First production deployment and cutover from the mock-up (R53), content review by the owner, final approval on dalion.eu, handover. The DNS/hostname migration is out of scope; check the domain registrar and the `info@` mailbox (R10). |
+| M8 | Go-live preparation | First production deployment (run by the owner from the agent's English runbook) and cutover from the mock-up (R53), read-only post-deploy checks by the agent (see the M8 placement below), content review by the owner, final approval on dalion.eu, handover. The DNS/hostname migration is out of scope; check the domain registrar and the `info@` mailbox (R10). |
 
 Testing: unit tests for the schedule engine and calendar queries (the logic that matters), Django test-client tests
 for pages and the contact form, and Playwright/Lighthouse smoke checks at both widths.
@@ -508,7 +508,17 @@ Placement of the later decisions (R50–R60) in the milestones; each milestone f
   rollback steps (R53), seeded SEO title/search description of the five pages (M2 gap, see "What M6 starts from").
 - **M7:** security hardening (R60), ALTCHA on the contact form (R61) and self-hosted Matomo (R59).
 - **M8:** first production deployment, staging-indexing note (R52, R53), production creation of the Matomo database,
-  host name and first Matomo administrator (R59).
+  host name and first Matomo administrator (R59). **Roles (owner decision after M5):** the agent writes an
+  English go-live runbook in the README (preflight, backup, database/user creation, `.env`, compose commands,
+  nginx-proxy-manager changes, Matomo set-up, seeding, rollback, post-deploy checks), with exact commands and no
+  secrets. The owner runs every production step; the agent never logs in to the server or runs commands there.
+  After the owner reports the deploy done, the agent runs **read-only checks from the development machine** against
+  the live host and reports the results: status codes of the five pages, `robots.txt`, `sitemap.xml`, the error pages
+  and `/beheer/`; response headers and CSP (public and admin); TLS redirect; Lighthouse (mobile) on the five pages;
+  that the real client IP arrives (R19: the agent reports its own public IP and the time of a marked request, the
+  owner compares it with the `web` access log; messages store no IP); and one contact-form test message marked
+  "TEST", which the owner deletes afterwards. No load tests, scans or attack probes against production (R60 scope).
+  Production-only items still outstanding from M1–M7 are closed or reported here.
 
 **Status:** M1 implemented on branch `m1-skeleton` (pushed), approved by the owner. Deviations and deferrals:
 `wagtail.documents` is installed because Wagtail 7.4's admin requires it (menu item hidden); startup also creates
