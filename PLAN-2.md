@@ -366,7 +366,15 @@ Principles (they also guide the build):
   **revisions** (the content models in R15) allow undoing ("Terug naar vorige versie"); see R15.
 - **Guided common tasks:** a "Snel aan de slag" dashboard panel with big buttons: *Geen training toevoegen*,
   *Activiteit toevoegen*, *Training verplaatsen of vervangen*, *Contactgegevens wijzigen*.
-- **Plain-language editor guide** (Dutch, 2–3 pages with screenshots, delivered in M6). No screencasts (R25).
+- **Plain-language editor guide** (Dutch, 2–3 printed pages' worth with screenshots, delivered in M6; owner decision
+  after M5: inside the admin, not a PDF). It is a read-only admin page `/beheer/handleiding/` ("Handleiding"), visible to
+  every signed-in user, reachable from a main-menu item *Handleiding* (replacing Wagtail's Help items) and a link in the
+  "Snel aan de slag" panel. Its text is a Django template and its screenshots are static files in the repository, so
+  it is versioned with the code and updated in the same change as any behaviour it describes; editors cannot edit it.
+  Sections follow the "Snel aan de slag" tasks plus trainers, FAQ, messages, images, preview/undo, own password and
+  authenticator, and the privacy text (R37); administrator-only sections (users, 2FA reset, technical settings) are
+  shown only to administrators. A print stylesheet (static file, admin CSP unchanged) makes it printable on A4.
+  Screenshots use local seed data and fake accounts/devices only. No screencasts (R25).
 - **Alerts:** the dashboard warns when the calendar has no upcoming events, or when a break is about to end without a
   restart date being obvious, and (for the administrator) when e-mail notifications are off. After saving, the editor
   sees a link "Bekijk op de website".
@@ -480,7 +488,7 @@ bulk/direct actions. Administrators retain the ability to unpublish (R46).
 | M3 | Training engine | Models, `sessions_between`, admin validation (R5, R6), effective-dated hours workflow and historical protection (R30), unit tests (summer break, week off, replacement, audience per group, event precedence R4, restart date per group, current-session start/end boundaries R29, permanent changes preserving past hours R30, past closure/override corrections R38, DST, year boundary). |
 | M4 | Training page and home hours | Rendered from the engine; "komende trainingen", break banner, "volgende training" per group (R12), "Nu training" while a session is in progress (R29). |
 | M5 | Calendar | Single-day activities (R40), derived entries from closures/overrides, month navigation, "Toon meer" window (R3), multi-month closures (R32), visible cancellation (R33). Website calendar only (R35). |
-| M6 | Hardening and quality | Security headers incl. admin path (R16), jobs (R7), message retention purge (already delivered in M2: verify only), sitemap, Lighthouse and screenshots at 390/1440 px, simplified admin (dashboard quick tasks, hidden developer menus), resource measurement (R20), README (backup/restore information, break-glass procedure), Dutch editor guide with screenshots, and a usability test with the actual editor. |
+| M6 | Hardening and quality | Security headers incl. admin path (R16), jobs (R7), message retention purge (already delivered in M2: verify only), sitemap, Lighthouse and screenshots at 390/1440 px, simplified admin (dashboard quick tasks, hidden developer menus), resource measurement (R20), README (backup/restore information, break-glass procedure), Dutch editor guide with screenshots as an admin page `/beheer/handleiding/` (§6a), and a usability test with the actual editor. |
 | M7 | Security hardening and statistics | Security review and hardening beyond M6 (R60): dependency and image vulnerability checks, `check --deploy`, permission and upload audit, scripted attack probes, headers and cookies re-verified. Self-hosted ALTCHA proof of work on the contact form (R61). Self-hosted, cookieless Matomo (R59): service, database, tracker, CSP origin, privacy sentence, exclusions, tests. Developed and verified locally only. |
 | M8 | Go-live preparation | First production deployment and cutover from the mock-up (R53), content review by the owner, final approval on dalion.eu, handover. The DNS/hostname migration is out of scope; check the domain registrar and the `info@` mailbox (R10). |
 
@@ -700,7 +708,8 @@ OK at the end (R58).
     administrators additionally *Gebruikers*, *Instellingen → Technische instellingen* and *Doorverwijzingen* (kept
     for administrators by R9), from M7 *Statistieken*. Hidden for everyone: *Workflows*, *Sites*, *Collecties*,
     *Groepen* (the two roles are fixed by start-up), *Rapporten*, *Documenten* (already hidden) and Wagtail's Help
-    items ("What's new", "Editor Guide"). Hiding is not the protection: server permissions stay as they are.
+    items ("What's new", "Editor Guide"), replaced by our own *Handleiding* item for everyone (§6a). Hiding is not
+    the protection: server permissions stay as they are.
 - Admin language (owner remark during the M5 review, deferred to M6's simplified admin): Wagtail's Dutch catalogs
   are complete, yet the admin looks mixed. Wagtail's Dutch keeps English jargon ("Workflows", "Sites", "Root", "LIVE",
   "Editor Guide", "Dashboard", "Error 404", "Ga naar de Wagtail admin") and mixes "u"/"je"; some values are not

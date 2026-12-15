@@ -29,7 +29,9 @@
 - Keep secrets, credentials, SMTP settings, personal data and visitor messages out of source, logs and test output.
 - Validate submitted data on the server. Report failures through the standard error/logging/UI mechanisms; do not hide
   them behind broad catches or success-shaped fallbacks.
-- Update directly related documentation (README, PLAN files, the Dutch editor guide) when behavior changes.
+- Update directly related documentation (README, PLAN files, the Dutch editor guide) when behavior changes. From M6
+  the guide is the admin page `/beheer/handleiding/` (a template plus screenshots in the repo): update it, and its
+  screenshots, in the same change as the editor-facing behaviour it describes.
 - Commits: English, imperative, short.
 
 ## Language and content
