@@ -1,6 +1,6 @@
 # Fuji-Yama Karate Wachtebeke – Phase 2: responsive site with a CMS
 
-Status: **M1–M5 built and approved** (see the status paragraphs under §8); M6–M8 remain. Owner decisions and analyst review are
+Status: **M1–M5 built and approved, M6 built and awaiting the editor usability test** (see the status paragraphs under §8); M7–M8 remain. Owner decisions and analyst review are
 complete; the analyst review of M6–M8 (after M5) is recorded in §9b/§9c and the milestone texts. Phase 1 (the
 approved mock-up) is described in [`PLAN.md`](PLAN.md). **§9b holds the accepted decisions: where it differs from an
 older sentence in this document, §9b wins.** Accepted refinements are merged into the relevant sections; §9c supplies
@@ -650,17 +650,67 @@ training" entry already covers it); the label text lines up with the heading bel
 no longer mentions the juniors' Wednesday training. The calendar uses the full container width like the other pages
 (the mock-up's narrow `.prose` column was dropped; the month selector row is capped at 34rem). Pitfalls are recorded in `AGENTS.md` (entries marked M5).
 
-### Handover to the next agent (state after M5)
+**Status (M6):** M6 implemented on branch `m6-hardening` (branched from `m5-calendar`), **waiting for the editor
+usability test and the owner's OK**. Built:
+- **SEO and errors:** `robots.txt` (disallows `/beheer/`, absolute sitemap URL) and `sitemap.xml` (the five live core
+  pages with `lastmod`), seeded SEO titles/descriptions from the mock-up with Dutch help texts on the Promote tab;
+  static Dutch nginx pages for 413, 429 and 502/503/504 (`docker/errors/`, served from the internal `/_errors/`).
+- **Simplified admin (§6a):** menus per role as listed under "Admin menu per role" in the handover (hidden: Workflows, Sites, Collecties, Groepen,
+  Rapporten, Documenten, Help; `WAGTAIL_WORKFLOW_ENABLED = False`); our *Handleiding* item for everyone; dashboard
+  panels "Snel aan de slag" (four buttons and a guide link), "Nieuwe berichten (n)", "Er staan geen activiteiten
+  gepland", "E-mailmeldingen staan uit" (administrators); "Bekijk op de website" after saving slots, closures,
+  one-off changes, groups, FAQ, activities, trainers and club information (`core/admin_links.py`); a visible
+  "Volgorde wijzigen" button for trainers and FAQ; messages open on a read-only "Bericht" screen (Brussels time) with
+  visible "Beantwoorden per e-mail" and "Status wijzigen" buttons; group pickers are plain selects; the root page is
+  called "Alle pagina's"; the five core pages no longer offer Verplaatsen, Kopiëren or Verwijderen to anyone, nor
+  Publicatie intrekken to editors (`CorePagePermissionTester`; the R46 hooks still refuse crafted requests).
+- **Users:** custom user viewset (`core/users.py`): "Rol" (Beheerder/Redacteur) and "Actief" (Ja/Nee) columns,
+  "Aanmelding deblokkeren" for 2FA-verified administrators (§9.3). Fixes an M2 bug: Wagtail 7.4 ignores
+  `WAGTAIL_USER_EDIT_FORM`/`WAGTAIL_USER_CREATION_FORM`, so a password set by an administrator did not force a change
+  at the next sign-in; the forms now come from `UserViewSet.get_form_class` (tested).
+- **Admin language:** project catalog `cms/locale/nl/LC_MESSAGES/django.po` with the compiled `.mo` (stdlib compiler
+  `manage.py compile_admin_messages`; a test checks both match) replaces the visible English and Wagtail jargon; the
+  admin `<title>` says "Beheer Fuji-Yama"; the account page offers no language or time-zone choice
+  (`WAGTAILADMIN_PERMITTED_LANGUAGES`, `WAGTAIL_USER_TIME_ZONES`). A test scans the main screens per role for listed
+  English words. Known exception: *Doorverwijzingen* (administrators only) keeps English filter labels ("Type", "All")
+  because Wagtail translates them at import time.
+- **Editor guide (§6a):** `/beheer/handleiding/`, 12 sections for everyone plus 2 for administrators, six screenshots
+  in `cms/static/beheer/handleiding/`, a print stylesheet; wording checked against the real admin screens.
+- **Operations:** README sections "Backup and restore" (database `fujiyama` plus volume `fuji-yama_media`, tested
+  locally: dump, drop, restore, counts and media ownership unchanged) and "Break-glass" with the new command
+  `restore_access <e-mail> [--keep-password]` (temporary password asked twice, reactivates, removes all
+  authenticators, lifts the axes block, forces a password change; tested). Usability test script and results form:
+  `docs/usability-test.md`.
+- **Performance:** the hero image is preloaded (`fetchpriority=high`) and served as WebP (102 kB instead of 181 kB);
+  the header logo uses a 132 px PNG (23 kB instead of 92 kB); the menu script `js/nav.js` now loads in `<head>` and
+  sets the `.js` class before the first paint (a late collapse caused a layout shift of 0.40), `main.js` keeps only
+  the tooltips.
 
-Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M5 entry before debugging), this plan
-(§8 milestones, R58 workflow, §9b, §9c), `README.md` (commands). Work one milestone at a time and stop for the owner's
-OK at the end (R58).
+Deviation to confirm: the red hanko on the home page uses `font-size: clamp(1.2rem, 3vw, 1.5rem)` instead of 1.1rem
+(the mock-up). Its contrast (4.03:1) only passes WCAG AA as large bold text; at the mock-up size Lighthouse
+accessibility was 96.
+Verified in M6: Lighthouse 13.8.0 on the local stack, all five pages: mobile 100/100/100/100 (accessibility, best
+practices, SEO, performance) except Home mobile performance 97 (three runs); desktop 100 everywhere (the mock-up
+scores 85 performance, 96 accessibility, 92 SEO on Home mobile). Screenshots at 390 and 1440 px match the mock-up apart
+from the hanko. `docker stats` (R20): idle cms 165 MiB of 512, jobs 76/192, web 3/96, mailpit 22/128; a burst of 560
+requests peaks cms at 168 MiB; a 4000×4000 upload adds about 96 MiB per worker, worst case about 410 MiB with two
+workers: limits unchanged. nginx error pages 413/429/502 in the stack; editor and administrator screens in the
+browser; ruff clean, `makemigrations --check` clean, `pytest` 362 passed and 1 skipped. Not verified: the
+editor usability test (pending, `docs/usability-test.md`); production-only items as before. Pitfalls are recorded in
+`AGENTS.md` (entries marked M6).
+
+### Handover to the next agent (state after M6)
+
+Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M6 entry before debugging), this plan
+(§8 milestones, R58 workflow, §9b, §9c), `README.md` (commands, backup/restore, break-glass). Work one milestone at a
+time and stop for the owner's OK at the end (R58).
 
 **Git state**
-- M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home`, M5 on `m5-calendar`
-  (each branched from the previous one, commits on top). M1–M5 are pushed and approved. Unless the owner says they
-  were merged, branch M6 from the M5 branch:
-  `git checkout -b m6-hardening` (name per R58). Never merge, push to production or deploy; push only when asked.
+- M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home`, M5 on `m5-calendar`,
+  M6 on `m6-hardening` (each branched from the previous one, commits on top). M1–M5 are pushed and approved; M6 is
+  committed locally and waits for the usability test (below) and the owner's OK. Unless the owner says they were
+  merged, branch M7 from the M6 branch:
+  `git checkout -b m7-security-matomo` (name per R58). Never merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
 
@@ -669,11 +719,11 @@ OK at the end (R58).
   there from scratch with new random secrets (the owner's other machine has its own). MariaDB container `mariadb` has
   databases `fujiyama` and `fujiyama_test` and user `fujiyama@%`; the password is in `.env.local` (git-ignored; never
   print or commit it). `.env.local.example` lists every variable.
-- The local stack runs the M5 build and was reseeded with `seed_content --confirm-reset=fujiyama` (admin =
+- The local stack runs the M6 build and was reseeded with `seed_content --confirm-reset=fujiyama` (admin =
   `INITIAL_ADMIN_EMAIL`; slots start on the seeding day; Kerstvakantie 19/12/2026–02/01/2027, juniors cancelled 06/01/2027, the real activities of the M5 status). Rebuild after code
   changes with `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`. Mail goes to Mailpit at
   <http://localhost:8025>.
-- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (325 pass, 1 skipped, about 4.5 minutes),
+- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (362 pass, 1 skipped, about 4 minutes),
   `uv run ruff check .`, `uv run ruff format --check .`.
 
 **Code map (`cms/`)**
@@ -681,8 +731,12 @@ OK at the end (R58).
   `ClubPhone`, `DojoKunLine`, the site settings `ClubInformation` and `TechnicalSettings`, abstract `CorePage`),
   `bootstrap.py` (idempotent start-up, editor permissions), `content.py` (Dutch seed texts, baseline `TRAINING_SLOTS`,
   `CHRISTMAS_BREAK`, `ACTIVITIES`, `REPLACEMENTS`), `club.py` (menu and club facts), `phone.py`, `seed.py`, `forms.py` (image limits), `jobs.py`,
-  `wagtail_hooks.py` (R46 guards, snippet viewsets, 2FA), `context_processors.py`, `templatetags/site.py` (`picture`,
-  `club_json_ld`, `events_json_ld`).
+  `wagtail_hooks.py` (R46 guards, snippet viewsets, 2FA, menus per role, *Handleiding*, "Volgorde wijzigen"),
+  `context_processors.py`, `templatetags/site.py` (`picture`, `club_json_ld`, `events_json_ld`), `admin_links.py`
+  ("Bekijk op de website"), `users.py` (user viewset, forms, "Aanmelding deblokkeren"), `dashboard.py` (quick start,
+  notices), `views.py` (`robots.txt`, `sitemap.xml`), management commands `compile_admin_messages` (project catalog
+  `cms/locale/`) and `restore_access` (break-glass). Admin templates in `templates/core/admin/` and
+  `templates/wagtailadmin/`, admin CSS and guide screenshots in `static/beheer/`.
 - `contact/`: `models.py`, `forms.py`, `views.py`, `notifications.py`, `wagtail_hooks.py` ("Berichten").
 - `training/`: `models.py` (groups, FAQ, `TrainingPage`, slots, closures, overrides), `schedule.py` (the engine: pure
   `resolve_window`, `load_schedule_data`, `sessions_between`), `selectors.py` (current/next/restart per group,
@@ -697,7 +751,14 @@ OK at the end (R58).
   `training/_weekly_hours.html`, `_break_banner.html`, `_upcoming.html` and the shared item `_event_item.html`. `docker/nginx.conf.template` and
   `docker/proxy-cms.conf` hold the contact limiting.
 
-**What M6 starts from**
+**What M7 starts from**
+- First finish M6: the owner runs the editor usability test with `docs/usability-test.md` (fresh seed first); the
+  agent fixes the problems found and updates the guide and its screenshots; the owner checks the fixes and accepts M6.
+- M7 (§8, R59, R60, R61): security hardening, self-hosted cookieless Matomo and ALTCHA on the contact form. The
+  README already has "Backup and restore" (add the `matomo` database and volume) and "Break-glass".
+- The M6 scope below is done and kept for reference.
+
+**What M6 started from**
 - M6 (§8): hardening and quality (headers incl. the admin path, jobs, sitemap, Lighthouse and screenshots at 390/1440 px,
   simplified admin, resource measurement, README, Dutch editor guide, usability test). `/kalender/YYYY/MM/` month
   pages are indexable but not listed in `sitemap.xml` (§9c.10); the sitemap lists the five core pages.
@@ -754,9 +815,9 @@ OK at the end (R58).
 - Club facts stay in `ClubInformation`/`ClubPhone`; never hard-code them in templates.
 
 **Open items carried over**
-- Not verified: real client IP behind nginx-proxy-manager, production MariaDB capabilities, Lighthouse, real SMTP
-  delivery.
-- Deferred: static nginx error pages and the "Aanmelding deblokkeren" view (§9.3) go into M6; full R42 device-guard
+- Not verified: real client IP behind nginx-proxy-manager, production MariaDB capabilities, Lighthouse on the
+  production host, real SMTP delivery, the editor usability test (M6).
+- Done in M6: static nginx error pages and the "Aanmelding deblokkeren" view (§9.3). Deferred: full R42 device-guard
   coverage goes into the M7 authorisation audit (R60). Trainers and FAQ items stay without revisions (R15, owner
   decision after M5).
 - Ask the owner one question at a time for any product, content or data-model decision not settled in the plan.

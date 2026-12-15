@@ -253,3 +253,32 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   over the two strings and replaces single characters. Use the edit tool for one-off doc edits, or `,@('a','b')`.
   Admin language checks: Wagtail's Dutch catalogs are complete; English seen in the admin is Wagtail jargon or
   untranslated values (see the M6 notes in PLAN-2.md), not a missing locale.
+- **M6 – Wagtail users:** Wagtail 7.4 ignores `WAGTAIL_USER_EDIT_FORM`/`WAGTAIL_USER_CREATION_FORM`; the forms come
+  from a custom `UserViewSet.get_form_class`, registered through `WagtailUsersAppConfig.user_viewset` (our
+  `core.apps.UsersConfig` replaces `wagtail.users` in `INSTALLED_APPS`, label unchanged). `BooleanColumn` renders
+  "True"/"False": use a column with our own Ja/Nee cell template.
+- **M6 – admin language:** override Wagtail/Django wording in the project catalog `cms/locale/nl/LC_MESSAGES/django.po`
+  (`LOCALE_PATHS` wins over app catalogs) and run `compile_admin_messages` (stdlib, no gettext tools on the machine);
+  find msgids by searching `.venv\Lib\site-packages` with PowerShell, since ripgrep skips the git-ignored `.venv`.
+  Strings translated at import time (`gettext`, not `gettext_lazy`, e.g. the redirect filters) stay English. A snippet
+  chooser widget on a FK renders English ("Choose another …"): use `forms.Select`. The root page title is data, not a
+  catalog string. Wagtail's inspect view formats datetimes with `|localize` in UTC: convert with `timezone.localtime`.
+- **M6 – admin menus and buttons:** menu items are not sorted by our expectations (set `order`); *Gebruikers* lives in
+  the settings submenu (`construct_settings_menu`). Listing title columns link to the edit view, not inspect; reorder
+  ("Pas item volgorde aan") and similar actions hide in the "⋯" menu: promote them to `HeaderButton`s. Dropdown items
+  are not in the DOM until the dropdown opens: open it in Playwright before asserting. To hide page actions (move,
+  copy, delete, unpublish), return a custom `PagePermissionTester` from `permissions_for_user`; the hooks stay the
+  protection. `WAGTAILADMIN_PERMITTED_LANGUAGES` with one entry plus one `WAGTAIL_USER_TIME_ZONES` hides the account's
+  locale panel.
+- **M6 – tests:** `verified_admin_client` returns the same `client` fixture: log a second user in with a separate
+  `Client()`, or the second login replaces the first. Wagtail's xdsoft date pickers stay open over the form in
+  Playwright screenshots: hide `.xdsoft_datetimepicker` with `page.evaluate` before the shot. `Select-String -NotMatch`
+  is case-insensitive ("INFO" also drops "clubinformation").
+- **M6 – Lighthouse:** run 13.x through `npx --yes lighthouse` with `CHROME_PATH` set to Playwright's Chromium and
+  `--chrome-flags="--headless --no-sandbox"` (`--headless=new` fails with NO_NAVSTART; the old mode does too now and
+  then: retry). A menu collapsed by a deferred script causes a large CLS: set the `.js` class from a small script in
+  `<head>` (`js/nav.js`, event delegation). The red hanko (`#0e0f11` on `#e0212b`, 4.03:1) passes only as large bold
+  text (≥ 18.66 px). Preload the LCP hero (`fetchpriority=high`) and serve it as WebP.
+- **M6 – operations:** dump with `mariadb-dump --result-file` inside the container and `docker cp` it out (PowerShell
+  redirection re-encodes); restore the media tar as root so files keep UID 10001. A freshly added management command
+  is "Unknown" in the running container until the stack is rebuilt.
