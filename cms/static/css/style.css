@@ -1089,6 +1089,12 @@ section {
 .event-tags {
   margin-bottom: 0.4rem;
 }
+/* A grey pill barely stands out from its card, so the eye follows its text: line that text up with the heading below.
+   A red pill shows its edge, which stays in line with the heading. */
+.notice-tags:has(> .label:first-child:not(.label--off)),
+.event-tags:has(> .label:first-child:not(.label--off)) {
+  margin-left: calc(-0.65rem - 1px);
+}
 .label {
   display: inline-block;
   padding: 0.1rem 0.65rem;

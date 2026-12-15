@@ -698,8 +698,9 @@ workers: limits unchanged. nginx error pages 413/429/502 in the stack; editor an
 browser; ruff clean, `makemigrations --check` clean, `pytest` 362 passed and 1 skipped. Not verified: the
 editor usability test (pending, `docs/usability-test.md`); production-only items as before. Pitfalls are recorded in
 `AGENTS.md` (entries marked M6).
-Changes from the owner's M6 review: the labels above a calendar or Training item now line up with the heading by
-their pill edge, not by their text (the M5 negative margin was removed). Note: `seed_content` also removes all
+Changes from the owner's M6 review: a red label pill lines up with the heading below by its edge, a grey one (which
+barely stands out from the card) by its text; the row of pills moves as a whole, so a wrapped second pill lines up too.
+Note: `seed_content` also removes all
 authenticators, so after the reseed for the usability test every administrator sets up 2FA again at sign-in.
 
 ### Handover to the next agent (state after M6)
