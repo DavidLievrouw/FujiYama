@@ -495,7 +495,7 @@ Placement of the later decisions (R50–R60) in the milestones; each milestone f
 - **M3:** group-edit restrictions on slots/validation (R50).
 - **M5:** closure entries in continuing months (R51).
 - **M6:** static nginx error pages (R55), `robots.txt`/`sitemap.xml` (R52), README with the production cutover and
-  rollback steps (R53).
+  rollback steps (R53), seeded SEO title/search description of the five pages (M2 gap, see "What M6 starts from").
 - **M7:** security hardening (R60) and self-hosted Matomo (R59).
 - **M8:** first production deployment, staging-indexing note (R52, R53), production creation of the Matomo database,
   host name and first Matomo administrator (R59).
@@ -688,6 +688,12 @@ OK at the end (R58).
   are visible (Workflows, Sites, Collecties, Doorverwijzingen, Rapporten, Help "What's new"/"Editor Guide", the
   documents count on the dashboard). Plan: hide the developer menus and override the remaining strings with our own
   Dutch wording in a project `LOCALE_PATHS` catalog (it takes precedence over app catalogs).
+- SEO fields (owner remark during the M5 review, an M2 gap moved to M6): the Promote tab of the five pages is empty.
+  §9c ("Social/SEO metadata") says the search description is prefilled from the mock-up, but `seed_content` leaves
+  `seo_title`/`search_description` blank, so every page falls back to the generic description in `base.html`. Seed
+  them from the mock-up's `<title>`/`<meta name="description">` (Home's longer title "Shotokan karate voor jong en
+  oud"; descriptions of all five pages), give the fields Dutch help texts, and test the rendered `<title>`,
+  `description` and `og:` tags per page.
 - Do not recompute hours or calendar entries anywhere else: home, Training and Kalender all follow the engine.
 - Club facts stay in `ClubInformation`/`ClubPhone`; never hard-code them in templates.
 
