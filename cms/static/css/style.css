@@ -1142,6 +1142,9 @@ section {
   flex-wrap: wrap;
   gap: 0.6rem;
 }
+.month-picker-row {
+  max-width: 34rem;
+}
 .month-picker select {
   flex: 1 1 12rem;
   font: inherit;

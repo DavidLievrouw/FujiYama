@@ -627,7 +627,8 @@ closure once (R32). Second round: entries are sorted by date, so a break that st
 (R51); every training that goes ahead as planned gets a quiet dashed row ("wo 16 dec · Training 19:30 – 21:00", the
 groups in brackets when not everyone trains; none when a break, a visible or hidden one-off change or a "Beperkte
 training" entry already covers it); the label text lines up with the heading below it; the exam's seeded description
-no longer mentions the juniors' Wednesday training. Pitfalls are recorded in `AGENTS.md` (entries marked M5).
+no longer mentions the juniors' Wednesday training. The calendar uses the full container width like the other pages
+(the mock-up's narrow `.prose` column was dropped; the month selector row is capped at 34rem). Pitfalls are recorded in `AGENTS.md` (entries marked M5).
 
 ### Handover to the next agent (state after M5)
 
