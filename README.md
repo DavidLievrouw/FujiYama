@@ -4,7 +4,8 @@ Website of the karate club Fuji-Yama Karate Wachtebeke (Wagtail/Django, MariaDB,
 docs and commits are English. Product spec: [`PLAN-2.md`](PLAN-2.md). Conventions: [`AGENTS.md`](AGENTS.md).
 The approved phase 1 mock-up is in `mockup/` (tag `phase-1-mockup`).
 
-Status: milestone M1 (skeleton) of PLAN-2. The home page is a minimal placeholder; content comes in M2 onwards.
+Status: milestones M1–M6 of PLAN-2 (CMS with pages, training schedule, calendar, contact form, hardening and the
+editor guide). M7 (security review and statistics) and M8 (go-live preparation) follow.
 
 ## Layout
 
@@ -73,7 +74,22 @@ uv run ruff format --check .              # format check
 uv run python manage.py makemigrations --check --dry-run --settings=fujiyama.settings.test
 uv run pytest                             # tests (MariaDB, no SQLite substitute)
 uv run playwright install chromium        # once, for browser checks at 390 px and 1440 px
+uv run python manage.py compile_admin_messages --settings=fujiyama.settings.test  # after editing cms/locale/*.po
 ```
+
+The project catalog `cms/locale/nl/LC_MESSAGES/django.po` overrides Wagtail's and Django's own Dutch wording in the
+admin. Commit the compiled `.mo` with it (a test checks they match) and re-check the list at every Wagtail upgrade.
+
+Lighthouse (manual, no Node dependency in the image; uses Playwright's Chromium, with the local stack running):
+
+```powershell
+$env:CHROME_PATH = (Get-ChildItem "$env:LOCALAPPDATA\ms-playwright" -Recurse -Filter chrome.exe | Select-Object -First 1).FullName
+npx --yes lighthouse http://localhost:8080/ --chrome-flags="--headless --no-sandbox" --view            # mobile
+npx --yes lighthouse http://localhost:8080/ --chrome-flags="--headless --no-sandbox" --preset=desktop --view
+```
+
+Targets (mobile): accessibility, best practices and SEO 100, performance at least 95, on all five pages. A run that
+ends with `NO_NAVSTART` is a Lighthouse hiccup: run it again.
 
 Image builds (from the repository root):
 
@@ -99,7 +115,61 @@ Prerequisites: database and user `fujiyama` in the shared MariaDB (same SQL as a
 - Start: `docker compose up -d --build`. nginx-proxy-manager forwards the proxy host to `fuji-yama-web:80`.
 
 Cutover from the mock-up: replace the `fuji-yama-web` container by this stack under the same name and proxy host.
-Rollback: `git checkout phase-1-mockup`, `docker build -t fuji-yama-web:latest .`, and start the old container again.
+Rollback to the mock-up: `git checkout phase-1-mockup`, `docker build -t fuji-yama-web:latest .`, and start the old
+container again. Rollback of a CMS version with migrations: stop the stack, restore the backup taken before the
+deployment (below), and start the previous image version (`VERSION=<previous> docker compose up -d`).
 
 Production-only checks that are not verifiable locally: real client IP behind nginx-proxy-manager, the production
 MariaDB version and capabilities, and `TRUSTED_PROXY`.
+
+### Backup and restore
+
+The owner's host script makes the backups (PLAN-2.md, R7); this section says what it must contain and how to restore.
+Back up both parts together, at least before every deployment with migrations and before a `seed_content` reset:
+
+- the database `fujiyama` (consistent dump with `--single-transaction`);
+- the media volume `fuji-yama_media` (uploaded photos and their renditions).
+
+From M7 also the `matomo` database and its configuration volume. Replace `<mariadb>` by the name of the shared MariaDB
+container and supply the MariaDB administrator password through `MYSQL_PWD` from the script's own secret store (not
+typed into logged command lines). The dump is written inside the container and copied out, so no shell re-encodes it.
+
+```powershell
+# Backup
+docker exec -e MYSQL_PWD=$dbRootPassword <mariadb> mariadb-dump -u root --single-transaction `
+  --default-character-set=utf8mb4 --databases fujiyama --result-file=/tmp/fujiyama.sql
+docker cp <mariadb>:/tmp/fujiyama.sql ./fujiyama.sql
+docker exec <mariadb> rm /tmp/fujiyama.sql
+docker run --rm --user 0 --entrypoint tar -v fuji-yama_media:/media:ro -v "${PWD}:/backup" `
+  fuji-yama-cms:latest czf /backup/media.tgz -C /media .
+
+# Restore (replaces all site data with the backup)
+docker compose stop web cms jobs
+docker exec -e MYSQL_PWD=$dbRootPassword <mariadb> mariadb -u root -e "DROP DATABASE fujiyama"
+docker cp ./fujiyama.sql <mariadb>:/tmp/fujiyama.sql
+docker exec -e MYSQL_PWD=$dbRootPassword <mariadb> sh -c "mariadb -u root < /tmp/fujiyama.sql"
+docker exec <mariadb> rm /tmp/fujiyama.sql
+docker run --rm --user 0 --entrypoint sh -v fuji-yama_media:/media -v "${PWD}:/backup:ro" fuji-yama-cms:latest `
+  -c "find /media -mindepth 1 -delete && tar xzf /backup/media.tgz -C /media"
+docker compose start web cms jobs
+```
+
+The dump recreates the database with its `utf8mb4_unicode_ci` collation; the user `fujiyama` keeps its grants. The tar
+archive keeps the file owner (UID 10001), which the `cms` container needs to write media. Restore a database dump and
+the media archive from the same moment. This procedure was tested on the local stack (`mariadb`,
+`fuji-yama-local_media`, `fuji-yama-cms:local`).
+
+### Break-glass: lost administrator access
+
+Normally a 2FA-verified administrator helps another user in the admin (unlock, remove a lost authenticator). When no
+administrator can sign in (forgotten password, lost phone, blocked after wrong passwords), run on the host:
+
+```powershell
+docker exec -it fuji-yama-cms python manage.py restore_access <e-mail>                  # new temporary password
+docker exec -it fuji-yama-cms python manage.py restore_access <e-mail> --keep-password  # lost phone only
+```
+
+The command asks for a temporary password twice (not shown, checked against the password rules), reactivates the
+account, removes all its authenticator devices and lifts a login block. The user must choose a new password at the
+next sign-in, and an administrator must then set up two-factor authentication again. The command prints only counts,
+never the password. Keep at least two administrators so this is rarely needed.

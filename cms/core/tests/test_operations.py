@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import subprocess
@@ -5,6 +6,7 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -221,3 +223,56 @@ class TestHealthcheckScripts:
         JobState.objects.filter(name="x").update(last_error_code="Boom")
         jobs.write_heartbeat(tmp_path / "state.json")
         assert self.run_jobs_check(tmp_path) == 1
+
+
+class TestRestoreAccess:
+    """Break-glass procedure (README): restore an account from the container without the admin."""
+
+    NEW_PASSWORD = "Nieuw-tijdelijk-wachtwoord-42"
+
+    @pytest.fixture
+    def locked_out_admin(self, admin_user):
+        from axes.models import AccessAttempt
+        from django_otp.plugins.otp_totp.models import TOTPDevice
+
+        TOTPDevice.objects.create(user=admin_user, name="lost phone", confirmed=True)
+        AccessAttempt.objects.create(username=admin_user.email, ip_address="203.0.113.9", failures_since_start=5)
+        get_user_model().objects.filter(pk=admin_user.pk).update(is_active=False)
+        return admin_user
+
+    def run(self, *args, answers):
+        out = io.StringIO()
+        with patch("core.management.commands.restore_access.getpass", side_effect=answers):
+            call_command("restore_access", *args, stdout=out)
+        return out.getvalue()
+
+    def test_resets_password_devices_and_block(self, locked_out_admin):
+        from axes.models import AccessAttempt
+        from django_otp.plugins.otp_totp.models import TOTPDevice
+
+        output = self.run(" ADMIN@example.test ", answers=[self.NEW_PASSWORD, self.NEW_PASSWORD])
+        user = get_user_model().objects.get(pk=locked_out_admin.pk)
+        assert user.check_password(self.NEW_PASSWORD) and user.must_change_password and user.is_active
+        assert not TOTPDevice.objects.filter(user=user).exists()
+        assert not AccessAttempt.objects.exists()
+        assert "1 two-factor device(s) removed" in output and self.NEW_PASSWORD not in output
+
+    def test_keep_password_only_removes_devices(self, locked_out_admin):
+        self.run(locked_out_admin.email, "--keep-password", answers=[])
+        user = get_user_model().objects.get(pk=locked_out_admin.pk)
+        assert user.check_password("correct horse battery") and not user.must_change_password
+
+    @pytest.mark.parametrize(
+        "answers", [["Nieuw-tijdelijk-wachtwoord-42", "iets anders"], ["kort", "kort"]], ids=["mismatch", "weak"]
+    )
+    def test_rejected_password_changes_nothing(self, locked_out_admin, answers):
+        from django_otp.plugins.otp_totp.models import TOTPDevice
+
+        with pytest.raises(CommandError, match="Nothing was changed|nothing was changed"):
+            self.run(locked_out_admin.email, answers=answers)
+        assert TOTPDevice.objects.filter(user=locked_out_admin).exists()
+        assert get_user_model().objects.get(pk=locked_out_admin.pk).check_password("correct horse battery")
+
+    def test_unknown_account(self, db):
+        with pytest.raises(CommandError, match="No account"):
+            self.run("nobody@example.test", answers=[])
