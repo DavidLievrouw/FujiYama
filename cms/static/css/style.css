@@ -204,7 +204,7 @@ p {
   text-transform: uppercase;
 }
 
-/* Without JavaScript the menu is always visible; main.js adds .js once the toggle works. */
+/* Without JavaScript the menu is always visible; nav.js (in <head>) adds .js and makes the toggle work. */
 .nav-toggle {
   display: none;
   flex-direction: column;
@@ -333,7 +333,7 @@ p {
   padding: 4rem 0 3rem;
   background:
     linear-gradient(to top, var(--bg) 0%, #0e0f11b3 45%, #0e0f1166 100%),
-    url("../assets/hero.jpg") center 30% / cover no-repeat;
+    url("../assets/hero.webp") center 30% / cover no-repeat;
 }
 .hero .eyebrow {
   color: #ff6a72;
@@ -613,7 +613,8 @@ section {
   aspect-ratio: 1;
   font-family: var(--jp);
   font-weight: 900;
-  font-size: clamp(1.1rem, 3vw, 1.5rem);
+  /* At least 1.2rem (19.2px): bold text from 18.66px counts as large text, so 3:1 contrast is enough (WCAG). */
+  font-size: clamp(1.2rem, 3vw, 1.5rem);
   line-height: 1;
   color: #0e0f11;
   background: var(--red);
