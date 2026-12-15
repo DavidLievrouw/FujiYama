@@ -1089,11 +1089,6 @@ section {
 .event-tags {
   margin-bottom: 0.4rem;
 }
-/* Pull the labels left by their padding and border, so their text lines up with the heading below. */
-.notice-tags,
-.event-tags {
-  margin-left: calc(-0.65rem - 1px);
-}
 .label {
   display: inline-block;
   padding: 0.1rem 0.65rem;
