@@ -723,20 +723,21 @@ OK at the end (R58).
     links to the public page that shows it: slots, closures, one-off changes, groups and FAQ → Training; an
     activity → its month page `/kalender/YYYY/MM/`; trainers → Over ons; club information → Contact.
   - **"Aanmelding deblokkeren"** (§9.3, deferred since M1): a button on a user's edit screen, administrators only.
-  - **Admin menu per role:** editors see exactly the §6a list (*Pagina's*, *Training*, *Kalender*, *Trainers*,
-    *Veelgestelde vragen*, *Berichten*, *Afbeeldingen*, *Instellingen → Contactgegevens*) plus their account menu;
-    administrators additionally *Gebruikers*, *Instellingen → Technische instellingen* and *Doorverwijzingen* (kept
-    for administrators by R9), from M7 *Statistieken*. Hidden for everyone: *Workflows*, *Sites*, *Collecties*,
-    *Groepen* (the two roles are fixed by start-up), *Rapporten*, *Documenten* (already hidden) and Wagtail's Help
-    items ("What's new", "Editor Guide"), replaced by our own *Handleiding* item for everyone (§6a). Hiding is not
-    the protection: server permissions stay as they are.
+  - **Admin menu per role (owner decision after M5):** editors see exactly the §6a list (*Pagina's*, *Training*,
+    *Kalender*, *Trainers*, *Veelgestelde vragen*, *Berichten*, *Afbeeldingen*, *Instellingen → Contactgegevens*)
+    plus their account menu; administrators additionally *Gebruikers*, *Instellingen → Technische instellingen* and
+    *Doorverwijzingen* (kept for administrators by R9), from M7 *Statistieken*. Hidden for everyone: *Workflows*,
+    *Sites*, *Collecties*, *Groepen* (the two roles are fixed by start-up), *Rapporten*, *Documenten* (already hidden)
+    and Wagtail's Help items ("What's new", "Editor Guide"), replaced by our own *Handleiding* item for everyone
+    (§6a). Hiding is not the protection: server permissions stay as they are.
 - Admin language (owner remark during the M5 review, deferred to M6's simplified admin): Wagtail's Dutch catalogs
   are complete, yet the admin looks mixed. Wagtail's Dutch keeps English jargon ("Workflows", "Sites", "Root", "LIVE",
   "Editor Guide", "Dashboard", "Error 404", "Ga naar de Wagtail admin") and mixes "u"/"je"; some values are not
   translated ("True" in the users list, "None" in page search results, the Sites list column headers); developer menus
   are visible (Workflows, Sites, Collecties, Doorverwijzingen, Rapporten, Help "What's new"/"Editor Guide", the
-  documents count on the dashboard). Plan: hide the developer menus and override the remaining strings with our own
-  Dutch wording in a project `LOCALE_PATHS` catalog (it takes precedence over app catalogs).
+  documents count on the dashboard). Plan: hide menus as listed under "Admin menu per role" above (administrators keep
+  *Doorverwijzingen*) and override the remaining strings with our own Dutch wording in a project `LOCALE_PATHS`
+  catalog (it takes precedence over app catalogs).
 - SEO fields (owner remark during the M5 review, an M2 gap moved to M6): the Promote tab of the five pages is empty.
   §9c ("Social/SEO metadata") says the search description is prefilled from the mock-up, but `seed_content` leaves
   `seo_title`/`search_description` blank, so every page falls back to the generic description in `base.html`. Seed
