@@ -234,10 +234,7 @@ ACTIVITIES = (
         "date": "2026-12-18",
         "start": "19:30",
         "venue": EXAM_VENUE,
-        "description": (
-            "Kom vanaf 19:30: het examen begint stipt om 20:00. Trouwe supporters zijn meer dan welkom. Alle "
-            "junioren zijn woensdag nog steeds welkom om mee te trainen."
-        ),
+        "description": ("Kom vanaf 19:30: het examen begint stipt om 20:00. Trouwe supporters zijn meer dan welkom."),
     },
     {
         "title": "Nieuwjaarsreceptie",

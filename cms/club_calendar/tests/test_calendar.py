@@ -102,7 +102,8 @@ class TestCalendarPage:
         assert "Geannuleerd Clubstage Zondag 20/12/2026, 14:00." in body
         assert "Verborgen stage" not in body
         assert "Beperkte training Senioren Training voor de senioren" in body
-        assert "Vrijdag 18/12" not in body  # ordinary trainings are never listed
+        assert "Vrijdag 18/12" not in body  # an ordinary training is a quiet row, not a full entry
+        assert "vr 18 dec Training 20:00 – 21:30 (senioren)" in body
 
     def test_json_ld_lists_the_activities_and_is_escaped(self, client, groups, frozen):
         make_event(groups.values(), date(2026, 12, 20), time(14), "Stage </script><b>")

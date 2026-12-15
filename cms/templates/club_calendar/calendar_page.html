@@ -34,7 +34,16 @@
         {% if month.items %}
         <ul class="events">
           {% for item in month.items %}
+          {% if item.kind == "regular" %}
+          {% with block=item.date_blocks.0 %}
+          <li class="event-regular">
+            <time class="event-regular-day" datetime="{{ item.day|date:'Y-m-d' }}">{{ block.weekday }} {{ block.number }} {{ block.month }}</time>
+            <div>{% for line in item.lines %}<p>{{ line }}</p>{% endfor %}</div>
+          </li>
+          {% endwith %}
+          {% else %}
           {% include "training/_event_item.html" %}
+          {% endif %}
           {% endfor %}
         </ul>
         {% else %}

@@ -968,6 +968,28 @@ section {
   color: var(--muted);
   font-size: 0.95rem;
 }
+/* A training that goes ahead as planned: a quiet row between the real calendar entries. */
+.event-regular {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 1.1rem;
+  align-items: baseline;
+  padding: 0.35rem 1.2rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.event-regular-day {
+  text-align: center;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.event-regular p {
+  margin: 0;
+}
 
 /* Training hours: next training, breaks and upcoming changes */
 .slots li {
@@ -1065,6 +1087,11 @@ section {
 }
 .event-tags {
   margin-bottom: 0.4rem;
+}
+/* Pull the labels left by their padding and border, so their text lines up with the heading below. */
+.notice-tags,
+.event-tags {
+  margin-left: calc(-0.65rem - 1px);
 }
 .label {
   display: inline-block;

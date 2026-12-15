@@ -1,8 +1,10 @@
 """The calendar builders over plain data: no database (§9c.4, R3, R32, R33, R51)."""
 
+from dataclasses import replace
 from datetime import date, time
 
-from club_calendar.presentation import build_month_calendar, build_upcoming_calendar
+from club_calendar.presentation import REGULAR, build_month_calendar, build_upcoming_calendar
+from training.constants import format_hours
 from training.presentation import Group
 from training.schedule import ClosureData, EventData, OverrideData, ScheduleData, SlotData
 from training.venue import Venue
@@ -36,12 +38,20 @@ def event(id, day, start, title="Activiteit", **kwargs) -> EventData:
     return EventData(id=id, date=day, start=start, title=title, **kwargs)
 
 
-def upcoming(schedule, today, months=1):
-    return build_upcoming_calendar(GROUPS, schedule, today, months, month_url, "/kalender/")
+def without_regular(calendar, regular):
+    """Most tests are about the other entries: leave out the quiet rows of the trainings that go ahead as planned."""
+    if regular:
+        return calendar
+    months = tuple(replace(m, items=tuple(i for i in m.items if i.kind != REGULAR)) for m in calendar.months)
+    return replace(calendar, months=months)
 
 
-def month(schedule, today, first):
-    return build_month_calendar(GROUPS, schedule, today, first, month_url)
+def upcoming(schedule, today, months=1, regular=False):
+    return without_regular(build_upcoming_calendar(GROUPS, schedule, today, months, month_url, "/kalender/"), regular)
+
+
+def month(schedule, today, first, regular=False):
+    return without_regular(build_month_calendar(GROUPS, schedule, today, first, month_url), regular)
 
 
 def titles(calendar):
@@ -97,12 +107,50 @@ class TestClosures:
         (item,) = upcoming(schedule, date(2026, 12, 15)).months[0].items
         assert [(b.weekday, b.number, b.month) for b in item.date_blocks] == [("vr", 18, "dec")]
 
-    def test_closures_come_first_and_hidden_ones_are_left_out(self):
+    def test_closures_sort_by_their_start_date_and_hidden_ones_are_left_out(self):
         hidden = ClosureData(10, "Verborgen", date(2027, 7, 1), date(2027, 7, 2), BOTH, show_on_calendar=False)
         schedule = data(closures=(SUMMER, hidden), events=(event(1, date(2027, 7, 1), time(14), "Barbecue"),))
         assert titles(month(schedule, date(2027, 5, 1), date(2027, 7, 1))) == {
             "juli 2027": ["Zomervakantie", "Barbecue"]
         }
+
+    def test_a_break_comes_after_earlier_entries_and_first_on_its_own_start_day(self):
+        kerst = ClosureData(11, "Kerstvakantie", date(2026, 12, 19), date(2027, 1, 2), BOTH)
+        events = (event(1, date(2026, 12, 18), time(19, 30), "Gordelexamen"), event(2, date(2026, 12, 19), time(9)))
+        assert titles(upcoming(data(closures=(kerst,), events=events), date(2026, 12, 15)))["december 2026"] == [
+            "Gordelexamen",
+            "Kerstvakantie",
+            "Activiteit",
+        ]
+
+
+class TestRegularTrainings:
+    def test_each_training_day_gets_one_quiet_entry_naming_the_groups_only_when_not_everyone_trains(self):
+        items = upcoming(data(), date(2026, 12, 15), regular=True).months[0].items
+        assert all(i.kind == REGULAR for i in items)
+        assert [(i.day.day, i.lines) for i in items[:3]] == [
+            (16, (f"Training {format_hours(time(19, 30), time(21))}",)),
+            (18, (f"Training {format_hours(time(20), time(21, 30))} (senioren)",)),
+            (19, (f"Training {format_hours(time(10), time(11))}",)),
+        ]
+
+    def test_breaks_and_one_off_changes_replace_the_quiet_entry(self):
+        kerst = ClosureData(11, "Kerstvakantie", date(2026, 12, 19), date(2027, 1, 2), BOTH)
+        overrides = (
+            OverrideData(1, date(2027, 1, 6), frozenset({JUNIOREN}), "cancelled"),
+            OverrideData(2, date(2027, 1, 8), frozenset({SENIOREN}), "cancelled", show_on_calendar=False),
+            OverrideData(3, date(2027, 1, 9), BOTH, "replaced", category="open_training", title="Vriendjestraining"),
+        )
+        calendar = upcoming(data(closures=(kerst,), overrides=overrides), date(2026, 12, 15), regular=True)
+        december, january = ([(i.day.day, i.title) for i in m.items] for m in calendar.months)
+        assert december == [(16, "Training"), (18, "Training"), (19, "Kerstvakantie")]
+        assert january[:3] == [(6, "Training voor de senioren"), (9, "Vriendjestraining"), (13, "Training")]
+
+    def test_a_training_at_another_venue_says_where(self):
+        slots = (SlotData(1, SENIOREN, 2, time(19, 30), time(21), date(2026, 1, 7), None, venue=WOW),)
+        schedule = ScheduleData(slots=slots, default_venue=CLUB)
+        item = upcoming(schedule, date(2026, 12, 15), regular=True).months[0].items[0]
+        assert item.lines == (f"Training {format_hours(time(19, 30), time(21))} (senioren), {WOW.name}, {WOW.address}",)
 
 
 class TestEntries:

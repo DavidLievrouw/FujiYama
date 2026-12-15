@@ -1,10 +1,11 @@
 """What the Kalender shows, built from the schedule engine (§5, §9c.4, R3, R32, R33, R51).
 
-Entries come from visible activities, visible closures and visible one-off changes; ordinary trainings never appear.
-The builders take plain data, so they are tested without a database; `upcoming_calendar` and `month_calendar` load
-that data for a request."""
+Entries come from visible activities, visible closures and visible one-off changes, plus a quiet entry per day for the
+trainings that go ahead as planned (owner decision, M5 review). The builders take plain data, so they are tested
+without a database; `upcoming_calendar` and `month_calendar` load that data for a request."""
 
 from calendar import monthrange
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time
 
@@ -16,12 +17,24 @@ from training.presentation import (
     UpcomingItem,
     _audience,
     _capital,
+    _other_venue,
+    _overlaps,
     _venue_text,
     closure_item,
     load_groups,
     session_items,
 )
-from training.schedule import SOURCE_EVENT, SOURCE_OVERRIDE, ClosureData, EventData, ScheduleData, resolve_window
+from training.schedule import (
+    CANCELLED,
+    NORMAL,
+    SOURCE_EVENT,
+    SOURCE_OVERRIDE,
+    ClosureData,
+    EventData,
+    ResolvedSession,
+    ScheduleData,
+    resolve_window,
+)
 
 from .models import from_index, month_index
 
@@ -42,6 +55,7 @@ MONTH_NAMES = (
 )
 SOURCE_ORDER = {SOURCE_EVENT: 0, SOURCE_OVERRIDE: 1}
 CANCELLED_LABEL = "Geannuleerd"
+REGULAR = "regular"  # the kind of a quiet entry for the trainings that go ahead as planned
 
 
 @dataclass(frozen=True)
@@ -125,18 +139,72 @@ def month_closures(data: ScheduleData, first: date, last: date) -> list[ClosureD
     )
 
 
+def regular_items(groups: list[Group], data: ScheduleData, sessions) -> list[UpcomingItem]:
+    """One quiet entry per day for the trainings that go ahead as planned. A training that a "Beperkte training" entry
+    already names (another group's training at that time is cancelled) is left out, so nothing is shown twice."""
+    shown_cancellations = [s for s in sessions if s.status == CANCELLED and s.calendar_source == SOURCE_OVERRIDE]
+
+    def named_elsewhere(session: ResolvedSession) -> bool:
+        return any(
+            c.date == session.date
+            and c.group_id != session.group_id
+            and _overlaps(session, c.original_start, c.original_end)
+            for c in shown_cancellations
+        )
+
+    days: dict[date, dict[tuple, set[int]]] = defaultdict(dict)
+    for session in sessions:
+        if session.status == NORMAL and not named_elsewhere(session):
+            days[session.date].setdefault((session.start, session.end, session.location), set()).add(session.group_id)
+    items = []
+    for day, trainings in days.items():
+        lines = []
+        for (start, end, location), group_ids in sorted(trainings.items(), key=lambda t: (t[0][0], t[0][1])):
+            audience = _audience(group_ids, groups)
+            venue = _other_venue(location, data.default_venue)
+            lines.append(
+                f"Training {format_hours(start, end)}"
+                + (f" ({audience.lower()})" if audience else "")
+                + (f", {venue}" if venue else "")
+            )
+        items.append(
+            UpcomingItem(
+                day=day,
+                kind=REGULAR,
+                label="Training",
+                title="Training",
+                lines=tuple(lines),
+                start=min(start for start, _end, _location in trainings),
+                source="training",
+            )
+        )
+    return items
+
+
 def month_items(
     groups: list[Group], data: ScheduleData, first: date, last: date, closures: list[ClosureData] | None = None
 ) -> tuple[UpcomingItem, ...]:
-    """The entries of one month, clipped to [first, last]: closures first with their full period (R32, R51), then
-    activities and one-off changes by date, start, title and source. `closures` overrides which closures are shown."""
+    """The entries of one month, clipped to [first, last], by date (owner decision, M5 review; replaces R51's
+    "closures first"): a closure on its start day before that day's other entries, a closure that started earlier at
+    the top; then by start, title and source. `closures` overrides which closures are shown."""
     if closures is None:
         closures = month_closures(data, first, last)
     window = resolve_window(data, first, last)
-    others = [event_item(e, groups, data) for e in data.events if first <= e.date <= last]
-    others += session_items(groups, data, window.sessions, include=lambda s: s.calendar_source == SOURCE_OVERRIDE)
-    others.sort(key=lambda i: (i.day, i.start or time.min, i.title, SOURCE_ORDER.get(i.source, 9), i.source_id))
-    return (*(closure_item(c, groups, data) for c in closures), *others)
+    items = [closure_item(c, groups, data) for c in closures]
+    items += [event_item(e, groups, data) for e in data.events if first <= e.date <= last]
+    items += session_items(groups, data, window.sessions, include=lambda s: s.calendar_source == SOURCE_OVERRIDE)
+    items += regular_items(groups, data, window.sessions)
+    items.sort(
+        key=lambda i: (
+            i.day,
+            i.kind != "closure",
+            i.start or time.min,
+            i.title,
+            SOURCE_ORDER.get(i.source, 9),
+            i.source_id,
+        )
+    )
+    return tuple(items)
 
 
 def _json_ld(event: EventData, data: ScheduleData) -> dict:
