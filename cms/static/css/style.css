@@ -840,6 +840,9 @@ section {
   max-width: 56ch;
   margin: 0;
 }
+.page-hero p.hero-action {
+  margin-top: 0.75rem;
+}
 .page-hero + section {
   padding-top: 3rem;
 }
