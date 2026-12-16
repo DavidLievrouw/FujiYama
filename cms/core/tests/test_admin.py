@@ -127,7 +127,7 @@ class TestDashboard:
     def test_quick_start_offers_the_four_tasks_and_the_guide(self, client, home, editor_user):
         body = self.dashboard(client, editor_user)
         for label, url in (
-            ("Geen training toevoegen", reverse("wagtailsnippets_training_closureperiod:add")),
+            ("Periode zonder training toevoegen", reverse("wagtailsnippets_training_closureperiod:add")),
             ("Activiteit toevoegen", reverse("wagtailsnippets_club_calendar_calendarevent:add")),
             ("Training verplaatsen of vervangen", reverse("wagtailsnippets_training_sessionoverride:add")),
             ("Contactgegevens wijzigen", reverse("wagtailsettings:edit", args=["core", "clubinformation"])),

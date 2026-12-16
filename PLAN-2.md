@@ -365,7 +365,7 @@ Principles (they also guide the build):
   (e.g. "Het einduur moet na het beginuur liggen"). **Preview** is available and recommended before publishing a page,
   not a compulsory gate (R47). **Drafts** (pages) and
   **revisions** (the content models in R15) allow undoing ("Terug naar vorige versie"); see R15.
-- **Guided common tasks:** a "Snel aan de slag" dashboard panel with big buttons: *Geen training toevoegen*,
+- **Guided common tasks:** a "Snel aan de slag" dashboard panel with big buttons: *Periode zonder training toevoegen*,
   *Activiteit toevoegen*, *Training verplaatsen of vervangen*, *Contactgegevens wijzigen*.
 - **Plain-language editor guide** (Dutch, 2–3 printed pages' worth with screenshots, delivered in M6; owner decision
   after M5: inside the admin, not a PDF). It is a read-only admin page `/beheer/handleiding/` ("Handleiding"), visible to
@@ -408,7 +408,7 @@ All workflows start the same way: open `https://…/beheer/`, sign in, use the d
    Dutch explanation (R30).
 
 ### Training: week off, break or one-time change (common)
-1. Dashboard → *Geen training toevoegen*: fill in the first and last day, a short reason (e.g. "Zomervakantie") and
+1. Dashboard → *Periode zonder training toevoegen*: fill in the first and last day, a short reason (e.g. "Zomervakantie") and
    whether it concerns all groups. *Opslaan*. The weeks disappear from the schedule, a banner shows the break and the
    restart date, and the break appears on the calendar.
 2. Dashboard → *Training verplaatsen of vervangen*: normally pick the date from a list of
@@ -431,7 +431,7 @@ All workflows start the same way: open `https://…/beheer/`, sign in, use the d
 3. Old activities stay in the archive automatically and can still be opened, corrected and saved. Changes have
    revision history, just like future activities (R31). Breaks and replaced or cancelled trainings from the Training
    section appear by themselves, so nothing is entered twice.
-4. For a day or period without training, use *Training → Geen training toevoegen*, or the *Geen training* option
+4. For a day or period without training, use *Training → Geen training*, or the *Geen training* option
    under *Training verplaatsen of vervangen*. The calendar entry appears automatically; do not create a separate
    activity for this (R41).
 
@@ -785,7 +785,7 @@ time and stop for the owner's OK at the end (R58).
   guide), the owner checks the fixes, and only then is M6 accepted. The test runs at the end of M6, after the guide
   exists; no retest with the editor is required unless the owner asks for one.
 - Editor features promised in §6a/§9 and not built yet (analyst review after M5; defaults the owner may veto):
-  - **"Snel aan de slag"** dashboard panel for everyone, four large buttons: *Geen training toevoegen* (new
+  - **"Snel aan de slag"** dashboard panel for everyone, four large buttons: *Periode zonder training toevoegen* (new
     closure), *Activiteit toevoegen* (new calendar activity), *Training verplaatsen of vervangen* (new one-off
     change), *Contactgegevens wijzigen* (club information).
   - **Dashboard alerts:** (a) for everyone, "Er staan geen activiteiten gepland" when no visible, non-cancelled

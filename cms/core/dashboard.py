@@ -17,7 +17,7 @@ class QuickAction:
 
 QUICK_ACTIONS = (
     QuickAction(
-        "Geen training toevoegen",
+        "Periode zonder training toevoegen",
         "calendar-check",
         "wagtailsnippets_training_closureperiod:add",
         "training.add_closureperiod",
