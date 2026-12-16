@@ -5,7 +5,7 @@ docs and commits are English. Product spec: [`PLAN-2.md`](PLAN-2.md). Convention
 The approved phase 1 mock-up is in `mockup/` (tag `phase-1-mockup`).
 
 Status: milestones M1–M6 of PLAN-2 (CMS with pages, training schedule, calendar, contact form, hardening and the
-editor guide). M7 (security review and statistics) and M8 (go-live preparation) follow.
+editor guide). M7 (security review and statistics), M8 (efficiency and performance) and M9 (go-live preparation) follow.
 
 ## Layout
 
