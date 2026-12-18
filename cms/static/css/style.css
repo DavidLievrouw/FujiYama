@@ -1323,6 +1323,29 @@ section {
   padding: 1rem 1.2rem;
   margin: 0;
 }
+.form-error p {
+  margin: 0 0 0.5rem;
+}
+.form-error .contact-list {
+  margin: 0;
+}
+/* The form needs JavaScript for the spam check; nav.js (in <head>) sets .js before the first paint, so it never shifts. */
+html:not(.js) .form[data-spam-check] {
+  display: none;
+}
+altcha-widget {
+  display: none;
+}
+.spam-status {
+  margin: 0;
+  min-height: 1.5em;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.btn[aria-disabled="true"] {
+  opacity: 0.7;
+  cursor: progress;
+}
 .privacy {
   color: var(--muted);
   font-size: 0.9rem;

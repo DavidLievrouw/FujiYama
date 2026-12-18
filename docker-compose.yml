@@ -11,6 +11,8 @@ x-cms-environment: &cms-environment
   DB_USER: fujiyama
   DB_PASSWORD: ${FUJIYAMA_DB_PASSWORD:?set FUJIYAMA_DB_PASSWORD in .env}
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}
+  ALTCHA_HMAC_KEY: ${ALTCHA_HMAC_KEY:?set ALTCHA_HMAC_KEY in .env (at least 32 random characters)}
+  ALTCHA_COST: ${ALTCHA_COST:-10000}
   DJANGO_SETTINGS_MODULE: fujiyama.settings.production
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_PORT: ${SMTP_PORT:-587}

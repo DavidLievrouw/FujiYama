@@ -3,6 +3,15 @@ revision = 3
 requires-python = "==3.13.*"
 
 [[package]]
+name = "altcha"
+version = "2.6.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/da/56/978adfb9bc1563124604cd73087ab75c646c79a53203ef2c8949dc42b273/altcha-2.6.0.tar.gz", hash = "sha256:e0f4d0165753706ea9cc88f009f2a367b07acfab63e652e89c57fc76fde031e2", size = 44180, upload-time = "2026-12-15T08:18:51.4Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ac/19/296fd7320984a13c8870370cdebcb436112a284c8c8cd8209e138e8668f2/altcha-2.6.0-py3-none-any.whl", hash = "sha256:44a5e950b845effdb7d6824630f5bffbdb017319a76393a8940305a597d6f6d7", size = 27352, upload-time = "2026-12-15T08:18:50.375Z" },
+]
+
+[[package]]
 name = "anyascii"
 version = "0.3.3"
 source = { registry = "https://pypi.org/simple" }
@@ -294,6 +303,7 @@ name = "fuji-yama-cms"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "altcha" },
     { name = "django" },
     { name = "django-axes", extra = ["ipware"] },
     { name = "gunicorn" },
@@ -312,6 +322,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "altcha", specifier = ">=2.6.0" },
     { name = "django", specifier = "==5.2.20" },
     { name = "django-axes", extras = ["ipware"], specifier = "==9.1.0" },
     { name = "gunicorn", specifier = "==23.0.0" },

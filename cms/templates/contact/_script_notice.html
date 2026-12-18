@@ -1,0 +1,7 @@
+{% comment %}Shown when the spam check cannot run (no JavaScript) or the server did not receive it.{% endcomment %}
+<p>Om je bericht te versturen is JavaScript nodig voor onze spamcontrole. Lukt dat niet? Neem dan contact met ons op:</p>
+<ul class="contact-list">
+  {% if club.email %}<li><small>E-mail</small><a href="mailto:{{ club.email }}">{{ club.email }}</a></li>{% endif %}
+  {% for phone in phones %}<li><small>{{ phone.name }}</small><a href="tel:{{ phone.tel }}">{{ phone.number }}</a></li>
+  {% endfor %}
+</ul>

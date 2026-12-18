@@ -10,6 +10,7 @@ dependencies = [
   "django-axes[ipware]==9.1.0",
   "mysqlclient==2.3.2",
   "gunicorn==23.0.0",
+  "altcha>=2.6.0",
 ]
 
 [dependency-groups]

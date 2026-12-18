@@ -1,6 +1,7 @@
 from django.db import models
 from django.utils import timezone
 from wagtail.admin.panels import FieldPanel, MultiFieldPanel, PageChooserPanel
+from wagtail.contrib.routable_page.models import RoutablePageMixin, path
 from wagtail.fields import RichTextField
 
 from core.models import CORE_PAGE_MODELS, PROSE_FEATURES, CorePage, HeroFields
@@ -11,7 +12,7 @@ MAX_EMAIL_LENGTH = 254
 MAX_DISPATCHES_PER_CYCLE = 4  # one initial attempt plus three retries
 
 
-class ContactPage(CorePage, HeroFields):
+class ContactPage(RoutablePageMixin, CorePage, HeroFields):
     template = "contact/contact_page.html"
 
     form_heading = models.CharField("Formulier: kop", max_length=120)
@@ -60,10 +61,17 @@ class ContactPage(CorePage, HeroFields):
         verbose_name = "Contact"
         verbose_name_plural = "Contact"
 
-    def serve(self, request, *args, **kwargs):
+    @path("", name="form")
+    def form_view(self, request):
         from .views import handle_contact
 
         return handle_contact(request, self)
+
+    @path("uitdaging/", name="challenge")
+    def challenge_view(self, request):
+        from .views import challenge_response
+
+        return challenge_response(request, self)
 
 
 class ContactMessage(models.Model):

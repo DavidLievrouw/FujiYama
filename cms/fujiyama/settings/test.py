@@ -26,6 +26,8 @@ os.environ["SITE_URL"] = "http://testserver"
 os.environ["ALLOWED_HOSTS"] = "testserver,localhost"
 os.environ["CSRF_TRUSTED_ORIGINS"] = "http://testserver"
 os.environ.pop("SMTP_HOST", None)
+os.environ["ALTCHA_HMAC_KEY"] = "test-only-altcha-key-not-a-secret-0123456789"
+os.environ["ALTCHA_COST"] = "10"
 
 from .base import *  # noqa: E402, F403
 

@@ -60,6 +60,15 @@ docker compose --env-file .env.local -f docker-compose.local.yml up --build
   automatically (four attempts, five minutes apart); an administrator can retry a failed one from the message.
 - Rate limit: nginx counts contact POSTs per client address (5 per minute, burst 5) and only reports the verdict to the
   application (`X-Limit-Req-Status`), which shows a 429 page that keeps the visitor's message. Bodies above 128 KiB get a 413.
+- Spam check (R61): a self-hosted [ALTCHA](https://altcha.org) proof of work, solved invisibly in the visitor's browser
+  while they type; no external service. The widget (npm `altcha` 3.9.0, MIT, vendored in `cms/static/vendor/altcha/`
+  with its license) and the `altcha` Python package (`uv.lock`) are pinned. Each challenge is signed with
+  `ALTCHA_HMAC_KEY` (at least 32 random characters, required; keep it secret and different from `DJANGO_SECRET_KEY`),
+  bound to one form and valid for 20 minutes; single use comes from the form's submission key (R48). `ALTCHA_COST`
+  (default 10000 PBKDF2 iterations per attempt, about 0.2 s on a desktop, about 1 s on a phone) sets the work; raise it
+  if spam gets through. Rotating the key only invalidates forms that are open at that moment. Without JavaScript the
+  form is hidden and a notice shows the club's e-mail address and phone numbers. `/contact/uitdaging/` is stateless
+  (no database) and not rate limited.
 
 ## Checks (no CI; all run locally, all exit non-zero on failure)
 
@@ -103,7 +112,7 @@ Mock-up preview: `cd mockup; python -m http.server 8099`.
 ## Production (owner-run; the agent never deploys)
 
 Prerequisites: database and user `fujiyama` in the shared MariaDB (same SQL as above with a strong password), and a
-`.env` next to `docker-compose.yml` with at least `FUJIYAMA_DB_PASSWORD`, `DJANGO_SECRET_KEY`, `TRUSTED_PROXY`,
+`.env` next to `docker-compose.yml` with at least `FUJIYAMA_DB_PASSWORD`, `DJANGO_SECRET_KEY`, `ALTCHA_HMAC_KEY`, `TRUSTED_PROXY`,
 `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD` (see `.env.local.example`).
 
 - `TRUSTED_PROXY` is the single host name or address of nginx-proxy-manager on the `proxy` network (no ranges). Find it

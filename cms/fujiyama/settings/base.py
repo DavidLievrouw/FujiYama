@@ -250,6 +250,13 @@ else:
     EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
 WAGTAIL_PASSWORD_RESET_ENABLED = SMTP_ENABLED
 
+# Contact form spam check (R61): the ALTCHA proof of work is signed with this key. There is no default on purpose.
+ALTCHA_HMAC_KEY = env("ALTCHA_HMAC_KEY", required=True)
+if len(ALTCHA_HMAC_KEY) < 32:
+    raise ImproperlyConfigured("ALTCHA_HMAC_KEY must be at least 32 characters long.")
+# PBKDF2 iterations per attempt; the browser needs about 256 attempts on average (about one second on a phone).
+ALTCHA_COST = int(env("ALTCHA_COST", "10000"))
+
 INITIAL_ADMIN_EMAIL = env("INITIAL_ADMIN_EMAIL")
 INITIAL_ADMIN_PASSWORD = env("INITIAL_ADMIN_PASSWORD")
 

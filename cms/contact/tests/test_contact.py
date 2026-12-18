@@ -5,13 +5,15 @@ import time
 from datetime import UTC, datetime, timedelta
 from unittest import mock
 
+import altcha
 import pytest
+from django.conf import settings as django_settings
 from django.core import mail, signing
 from django.db import DatabaseError
 from django.test import Client
 from django.utils import timezone
 
-from contact import notifications, views
+from contact import notifications, spam_check, views
 from contact.models import ContactMessage
 from core.models import ClubInformation, TechnicalSettings
 
@@ -25,13 +27,28 @@ def aged_token(age=10):
     )
 
 
+def solved(form_key, *, expires_in=600, secret=None):
+    """A real, solved ALTCHA payload for one form (cost 10 in the tests, so this takes a few milliseconds)."""
+    challenge = altcha.create_challenge(
+        spam_check.ALGORITHM,
+        10,
+        expires_at=int(time.time()) + expires_in,
+        data={"nonce": form_key},
+        hmac_secret=secret or django_settings.ALTCHA_HMAC_KEY,
+    )
+    solution = altcha.solve_challenge(challenge, timeout=30)
+    return altcha.Payload(challenge, solution).to_base64()
+
+
 def payload(token=None, **overrides):
+    token = token or aged_token()
     data = {
         "naam": "An Peeters",
         "email": "an@example.test",
         "bericht": "Ik wil graag een proefles volgen.",
-        "form_token": token or aged_token(),
+        "form_token": token,
         "hp": "",
+        "altcha": solved((views.read_token(token) or {"k": "unknown"})["k"]),
     }
     data.update(overrides)
     return data
@@ -175,6 +192,86 @@ class TestForm:
 
     def test_other_methods_are_rejected(self, client, home):
         assert client.put(URL).status_code == 405
+
+
+class TestSpamCheck:
+    def refused(self, client, token=None, **overrides):
+        response = client.post(URL, payload(token or aged_token(), **overrides))
+        assert response.status_code == 200
+        assert ContactMessage.objects.count() == 0
+        body = response.content.decode()
+        assert "Ik wil graag een proefles" in body
+        return body
+
+    def test_form_loads_the_vendored_widget_and_has_a_notice_for_visitors_without_javascript(self, client, home):
+        body = client.get(URL).content.decode()
+        assert re.search(r"<form[^>]* data-spam-check", body)
+        assert 'display="invisible"' in body
+        assert "/contact/uitdaging/?nonce=" in body
+        assert "vendor/altcha/altcha.min.js" in body
+        assert "vendor/altcha/pbkdf2.js" in body
+        assert "<noscript>" in body
+
+    def test_thank_you_page_does_not_load_the_widget(self, client, home):
+        thanks = client.get(client.post(URL, payload())["Location"]).content.decode()
+        assert "altcha" not in thanks
+
+    def test_missing_solution_shows_the_script_notice_with_club_contacts_and_keeps_input(self, client, home):
+        body = self.refused(client, altcha="")
+        assert "JavaScript nodig" in body
+        assert ClubInformation.objects.first().email in body
+
+    @pytest.mark.parametrize(
+        "make",
+        [
+            lambda _: "not-base64!",
+            lambda _: "e30=",
+            lambda _: "x" * (spam_check.MAX_PAYLOAD_LENGTH + 1),
+            lambda key: solved(key, secret="another-secret-that-is-long-enough-1234"),
+            lambda key: solved(key, expires_in=-60),
+            lambda _: solved("key-of-another-form"),
+        ],
+        ids=["garbage", "empty-object", "oversized", "forged-signature", "expired", "other-form"],
+    )
+    def test_unusable_solutions_are_refused_and_the_message_is_kept(self, client, home, make):
+        token = aged_token()
+        key = views.read_token(token)["k"]
+        body = self.refused(client, token, altcha=make(key))
+        assert "spamcontrole is mislukt" in body
+
+    def test_unsolved_challenge_is_refused(self, client, home):
+        token = aged_token()
+        key = views.read_token(token)["k"]
+        challenge = spam_check.issue_challenge(key)
+        unsolved = altcha.Payload(altcha.Challenge.from_dict(challenge), altcha.Solution(0, "00" * 32)).to_base64()
+        assert "spamcontrole is mislukt" in self.refused(client, token, altcha=unsolved)
+
+    def test_a_solution_cannot_move_to_another_form(self, client, home):
+        first, second = aged_token(), aged_token()
+        stolen = solved(views.read_token(first)["k"])
+        assert "spamcontrole is mislukt" in self.refused(client, second, altcha=stolen)
+
+    def test_challenge_endpoint_issues_a_signed_challenge_bound_to_the_form(self, client, home):
+        token = aged_token()
+        response = client.get(URL + "uitdaging/", {"nonce": token})
+        assert response.status_code == 200
+        assert "no-store" in response["Cache-Control"]
+        challenge = altcha.Challenge.from_dict(response.json())
+        assert challenge.parameters.data == {"nonce": views.read_token(token)["k"]}
+        assert challenge.parameters.cost == django_settings.ALTCHA_COST
+        solution = altcha.solve_challenge(challenge, timeout=30)
+        assert (
+            client.post(URL, payload(token, altcha=altcha.Payload(challenge, solution).to_base64())).status_code == 302
+        )
+
+    @pytest.mark.parametrize("nonce", ["", "forged", "a.b.c"])
+    def test_challenge_endpoint_refuses_unknown_nonces(self, client, home, nonce):
+        response = client.get(URL + "uitdaging/", {"nonce": nonce})
+        assert response.status_code == 400
+        assert "no-store" in response["Cache-Control"]
+
+    def test_challenge_endpoint_is_read_only(self, client, home):
+        assert client.post(URL + "uitdaging/").status_code == 405
 
 
 class TestNotifications:

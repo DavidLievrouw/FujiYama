@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load wagtailcore_tags %}
+{% load static wagtailcore_tags wagtailroutablepage_tags %}
 
 {% block content %}
 {% include "core/_page_hero.html" %}
@@ -12,10 +12,17 @@
       <p class="form-success show" role="status">{{ page.thank_you_text }}</p>
     </div>
     {% else %}
-    <form class="form panel" id="formulier" method="post" action="{% pageurl page %}#formulier" novalidate>
+    <noscript>
+      <div class="panel">
+        <h2>{{ page.form_heading }}</h2>
+        {% include "contact/_script_notice.html" %}
+      </div>
+    </noscript>
+    <form class="form panel" id="formulier" method="post" action="{% pageurl page %}#formulier" novalidate data-spam-check data-worker-url="{% static 'vendor/altcha/pbkdf2.js' %}">
       {% csrf_token %}
       <input type="hidden" name="form_token" value="{{ token }}" />
       <h2>{{ page.form_heading }}</h2>
+      {% if needs_script %}<div class="form-error" role="alert">{% include "contact/_script_notice.html" %}</div>{% endif %}
       {% if form_error %}<p class="form-error" role="alert">{{ form_error }}</p>{% endif %}
       {% with field=form.naam %}
       <div class="field{% if field.errors %} invalid{% endif %}">
@@ -42,8 +49,11 @@
         <label for="hp">Laat dit veld leeg</label>
         <input id="hp" name="hp" type="text" tabindex="-1" autocomplete="off" />
       </div>
+      <altcha-widget name="altcha" display="invisible" auto="onfocus" challenge="{% routablepageurl page 'challenge' %}?nonce={{ token|urlencode }}" configuration='{"hideFooter":true,"hideLogo":true,"humanInteractionSignature":false,"minDuration":0}'></altcha-widget>
       <button class="btn" type="submit">Verstuur</button>
+      <p class="spam-status" role="status" aria-live="polite"></p>
       <div class="privacy">
+        <p>Beveiligd tegen spam.</p>
         {{ page.privacy_text|richtext }}
         {% if page.privacy_link %}<p><a href="{% pageurl page.privacy_link %}">Lees onze privacyverklaring</a></p>{% endif %}
       </div>
@@ -67,4 +77,11 @@
     </div>
   </div>
 </section>
+{% endblock %}
+
+{% block scripts %}
+{% if not sent %}
+<script type="module" src="{% static 'vendor/altcha/altcha.min.js' %}"></script>
+<script type="module" src="{% static 'js/contact.js' %}"></script>
+{% endif %}
 {% endblock %}

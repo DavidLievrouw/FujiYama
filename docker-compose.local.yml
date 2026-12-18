@@ -13,6 +13,8 @@ x-cms-environment: &cms-environment
   DB_USER: fujiyama
   DB_PASSWORD: ${FUJIYAMA_DB_PASSWORD:?set FUJIYAMA_DB_PASSWORD in .env.local}
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env.local}
+  ALTCHA_HMAC_KEY: ${ALTCHA_HMAC_KEY:?set ALTCHA_HMAC_KEY in .env.local (at least 32 random characters)}
+  ALTCHA_COST: ${ALTCHA_COST:-10000}
   DJANGO_SETTINGS_MODULE: fujiyama.settings.local
   DJANGO_DEBUG: "true"
   SMTP_HOST: mailpit

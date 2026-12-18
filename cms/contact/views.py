@@ -11,13 +11,14 @@ import uuid
 
 from django.core import signing
 from django.db import DatabaseError, IntegrityError, transaction
-from django.http import HttpResponseNotAllowed, HttpResponseRedirect
+from django.http import HttpResponseNotAllowed, HttpResponseRedirect, JsonResponse
 from django.template.response import TemplateResponse
 from django.utils.cache import add_never_cache_headers
 
 from .forms import ContactForm
 from .models import ContactMessage
 from .notifications import initial_notification_status
+from .spam_check import Verdict, check_solution, issue_challenge
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ TOO_MANY = (
 CSRF_FAILED = "Je sessie is verlopen. Je bericht is bewaard in het formulier: controleer het en verstuur opnieuw."
 REPLAYED = "Dit formulier werd al verstuurd met andere gegevens. Controleer je bericht en verstuur opnieuw."
 SAVE_FAILED = "Je bericht kon niet worden opgeslagen. Probeer het later opnieuw of bel ons."
+SPAM_CHECK_FAILED = "De spamcontrole is mislukt of verlopen. Je bericht staat nog in het formulier: verstuur opnieuw."
 
 
 def new_token() -> str:
@@ -59,10 +61,23 @@ def payload_hash(cleaned: dict) -> str:
     return hashlib.sha256(joined.encode()).hexdigest()
 
 
-def render_form(request, page, form, *, token, error="", sent=False, status=200):
+def render_form(request, page, form, *, token, error="", sent=False, needs_script=False, status=200):
     context = page.get_context(request)
-    context.update({"form": form, "token": token, "form_error": error, "sent": sent})
+    context.update({"form": form, "token": token, "form_error": error, "sent": sent, "needs_script": needs_script})
     response = TemplateResponse(request, page.get_template(request), context, status=status)
+    add_never_cache_headers(response)
+    return response
+
+
+def challenge_response(request, page):
+    """Hand the browser a proof-of-work challenge bound to its form token (never cached)."""
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+    data = read_token(request.GET.get("nonce", ""))
+    if data is None:
+        response = JsonResponse({"error": "Het formulier is verlopen."}, status=400)
+    else:
+        response = JsonResponse(issue_challenge(data["k"]))
     add_never_cache_headers(response)
     return response
 
@@ -113,6 +128,12 @@ def _post(request, page):
     token = request.POST["form_token"]
     if time.time() - data["t"] < MIN_FORM_AGE:
         return render_form(request, page, _unsent_form(request), token=token, error=TOO_FAST)
+
+    verdict = check_solution(request.POST.get("altcha", ""), data["k"])
+    if verdict is Verdict.MISSING:
+        return render_form(request, page, _unsent_form(request), token=token, needs_script=True)
+    if verdict is Verdict.REJECTED:
+        return render_form(request, page, _unsent_form(request), token=token, error=SPAM_CHECK_FAILED)
 
     form = ContactForm(request.POST)
     if not form.is_valid():
