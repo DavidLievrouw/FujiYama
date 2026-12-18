@@ -1,6 +1,7 @@
 """Settings shared by every environment. Everything environment specific comes from environment variables."""
 
 import os
+import re
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlparse
@@ -177,6 +178,8 @@ SECURE_CONTENT_TYPE_NOSNIFF = False
 SECURE_REFERRER_POLICY = None
 SECURE_CROSS_ORIGIN_OPENER_POLICY = None
 SECURE_HSTS_SECONDS = 0
+# Deliberate: nginx sends these headers (docker/security-headers.conf), verified in the R60 checklist (README).
+SILENCED_SYSTEM_CHECKS = ["security.W002", "security.W004", "security.W006", "security.W022"]
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
@@ -256,6 +259,18 @@ if len(ALTCHA_HMAC_KEY) < 32:
     raise ImproperlyConfigured("ALTCHA_HMAC_KEY must be at least 32 characters long.")
 # PBKDF2 iterations per attempt; the browser needs about 256 attempts on average (about one second on a phone).
 ALTCHA_COST = int(env("ALTCHA_COST", "10000"))
+
+# Visit statistics (R59): the origin of the self-hosted Matomo and the id of its site. Unset URL = no tracker at all.
+MATOMO_URL = env("MATOMO_URL").rstrip("/")
+MATOMO_SITE_ID = env("MATOMO_SITE_ID", "1")
+if MATOMO_URL:
+    # The origin also goes into the public CSP, so only a plain scheme, host name and optional port are accepted.
+    if not re.fullmatch(r"https?://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?", MATOMO_URL):
+        raise ImproperlyConfigured(
+            "MATOMO_URL must be an http(s) origin without a path, for example https://stats.example.org."
+        )
+    if not (MATOMO_SITE_ID.isascii() and MATOMO_SITE_ID.isdigit() and int(MATOMO_SITE_ID) > 0):
+        raise ImproperlyConfigured("MATOMO_SITE_ID must be a positive whole number.")
 
 INITIAL_ADMIN_EMAIL = env("INITIAL_ADMIN_EMAIL")
 INITIAL_ADMIN_PASSWORD = env("INITIAL_ADMIN_PASSWORD")

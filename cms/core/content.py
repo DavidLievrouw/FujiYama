@@ -136,6 +136,7 @@ CONTACT = {
     "privacy_text": (
         "<p>We gebruiken je naam, e-mailadres en bericht alleen om je te antwoorden. Ze worden 12 maanden "
         "bewaard en daarna gewist. We delen ze met niemand.</p>"
+        "<p>We meten anoniem hoeveel mensen onze website bezoeken, zonder cookies en zonder je te volgen.</p>"
     ),
     "contact_heading": "Contactgegevens",
     "location_heading": "Locatie",

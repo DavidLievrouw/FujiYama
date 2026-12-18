@@ -203,6 +203,12 @@
         <strong>Contact</strong>. De website past die tekst nooit zelf aan: verandert de bewaartermijn van berichten,
         dan moet iemand de tekst met de hand bijwerken.
       </p>
+      {% if statistics_enabled %}
+        <p>
+          De website telt anoniem hoeveel mensen ze bezoeken, zonder cookies en zonder bezoekers te volgen. De
+          standaardtekst zegt dat in een aparte zin. Laat die zin staan zolang dat zo is.
+        </p>
+      {% endif %}
     </section>
 
     <section id="account" aria-labelledby="account-heading">
@@ -252,6 +258,10 @@
           <strong>Instellingen → Doorverwijzingen</strong> stuurt een oud webadres door naar een nieuwe pagina.
         </p>
         <p>
+          {% if statistics_enabled %}
+            Het menu <strong>Statistieken</strong> opent het overzicht van de bezoekersaantallen (aparte aanmelding,
+            alleen voor beheerders).
+          {% endif %}
           Het startscherm meldt aan beheerders wanneer e-mailmeldingen uit staan of mislukt zijn. E-mail wordt
           aangezet door wie de server beheert, niet in dit beheer.
         </p>

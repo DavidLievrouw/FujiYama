@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect
@@ -179,6 +180,22 @@ def register_guide_menu_item():
     return MenuItem("Handleiding", reverse("handleiding"), name="handleiding", icon_name="help", order=11000)
 
 
+@hooks.register("construct_main_menu")
+def add_statistics_menu_item(request, menu_items):
+    """A plain link to the club's own Matomo for administrators only (R59); Matomo has its own sign-in."""
+    if settings.MATOMO_URL and request.user.is_superuser:
+        menu_items.append(
+            MenuItem(
+                "Statistieken",
+                settings.MATOMO_URL,
+                name="statistieken",
+                icon_name="view",
+                order=10500,
+                attrs={"target": "_blank", "rel": "noopener"},
+            )
+        )
+
+
 @hooks.register("construct_homepage_summary_items", order=100)
 def hide_documents_summary(request, summary_items):
     summary_items[:] = [item for item in summary_items if not isinstance(item, DocumentsSummaryItem)]
@@ -200,7 +217,11 @@ def guide_view(request):
     return TemplateResponse(
         request,
         "core/admin/handleiding.html",
-        {"page_title": "Handleiding", "is_administrator": request.user.is_superuser},
+        {
+            "page_title": "Handleiding",
+            "is_administrator": request.user.is_superuser,
+            "statistics_enabled": bool(settings.MATOMO_URL),
+        },
     )
 
 

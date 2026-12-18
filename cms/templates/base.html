@@ -90,5 +90,6 @@
     <div class="sticky-cta"><a class="btn" href="{{ trial_url }}">{{ club.trial_sticky_label }}</a></div>
     <script src="{% static 'js/main.js' %}"></script>
     {% block scripts %}{% endblock %}
+    {% block tracker %}{% if matomo %}<script src="{% static 'js/stats.js' %}" data-matomo-url="{{ matomo.url }}" data-site-id="{{ matomo.site_id }}" defer></script>{% endif %}{% endblock %}
   </body>
 </html>

@@ -45,8 +45,12 @@ def site(request):
         for item in club.MENU
     ]
     info = _club_information(request)
+    user = getattr(request, "user", None)
+    # No tracker for signed-in editors and administrators (R59); error pages drop it in their own template.
+    tracker = {"url": settings.MATOMO_URL, "site_id": settings.MATOMO_SITE_ID}
     return {
         "club": info,
+        "matomo": tracker if settings.MATOMO_URL and not (user and user.is_authenticated) else None,
         "phones": list(info.phones.all()) if info.pk else [],
         "menu": menu,
         "trial_url": _trial_url(info, request),
