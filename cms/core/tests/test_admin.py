@@ -93,6 +93,14 @@ class TestMenu:
             "Technische instellingen",
         ]
 
+    def test_pages_is_a_plain_link_to_the_home_listing_for_everyone(self, rf, home, editor_user, admin_user):
+        for user in (editor_user, admin_user):
+            request = rf.get("/beheer/")
+            request.user = user
+            user.is_verified = lambda: True
+            (item,) = [i for i in admin_menu.menu_items_for_request(request) if i.name == "explorer"]
+            assert item.url == reverse("wagtailadmin_explore", args=[home.pk])
+
     def test_hiding_a_menu_is_not_the_protection(self, client, home, editor_user):
         client.force_login(editor_user)
         for url in (reverse("wagtailusers_users:index"), reverse("wagtailredirects:index")):

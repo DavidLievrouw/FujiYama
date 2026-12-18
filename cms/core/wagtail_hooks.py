@@ -11,7 +11,7 @@ from wagtail import hooks
 from wagtail.admin.menu import MenuItem
 from wagtail.admin.widgets.button import HeaderButton
 from wagtail.documents.wagtail_hooks import DocumentsSummaryItem
-from wagtail.models import Page
+from wagtail.models import Page, Site
 from wagtail.snippets.models import register_snippet
 from wagtail.snippets.views.snippets import IndexView as SnippetIndexView
 from wagtail.snippets.views.snippets import SnippetViewSet
@@ -143,11 +143,30 @@ class OwnerGuardedDeviceDeleteView(otp_views.DeviceDeleteView):
         return super().dispatch(request, *args, **kwargs)
 
 
+class PagesMenuItem(MenuItem):
+    """A plain link to the listing of the site's pages. Wagtail's own item opens a tree whose page names lead to an
+    empty list of child pages; in the listing a page name opens the page's edit form. Administrators would otherwise
+    land on the technical root level, which says "configure a site"."""
+
+
+def _pages_url(request, fallback: str) -> str:
+    site = Site.find_for_request(request) or Site.objects.filter(is_default_site=True).first()
+    return reverse("wagtailadmin_explore", args=[site.root_page_id]) if site else fallback
+
+
 @hooks.register("construct_main_menu")
 def simplify_main_menu(request, menu_items):
     # Simplified admin (§6a): developer features are hidden for everyone. Hiding is not the protection; the server
     # permissions stay as they are. Wagtail needs the documents app, but the site has no document library.
-    menu_items[:] = [item for item in menu_items if item.name not in HIDDEN_MAIN_MENU_ITEMS]
+    menu_items[:] = [
+        PagesMenuItem(
+            item.label, _pages_url(request, item.url), name=item.name, icon_name=item.icon_name, order=item.order
+        )
+        if item.name == "explorer"
+        else item
+        for item in menu_items
+        if item.name not in HIDDEN_MAIN_MENU_ITEMS
+    ]
 
 
 @hooks.register("construct_settings_menu")
