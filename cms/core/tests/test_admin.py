@@ -101,6 +101,12 @@ class TestMenu:
             (item,) = [i for i in admin_menu.menu_items_for_request(request) if i.name == "explorer"]
             assert item.url == reverse("wagtailadmin_explore", args=[home.pk])
 
+    def test_there_is_no_sidebar_search(self, client, home, editor_user):
+        client.force_login(editor_user)
+        html = client.get(reverse("wagtailadmin_home")).content.decode()
+        assert "wagtail.sidebar.SearchModule" not in html
+        assert "wagtail.sidebar.MainMenuModule" in html
+
     def test_hiding_a_menu_is_not_the_protection(self, client, home, editor_user):
         client.force_login(editor_user)
         for url in (reverse("wagtailusers_users:index"), reverse("wagtailredirects:index")):

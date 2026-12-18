@@ -663,7 +663,9 @@ usability test and the owner's OK**. Built:
   pages with `lastmod`), seeded SEO titles/descriptions from the mock-up with Dutch help texts on the Promote tab;
   static Dutch nginx pages for 413, 429 and 502/503/504 (`docker/errors/`, served from the internal `/_errors/`).
 - **Simplified admin (§6a):** menus per role as listed under "Admin menu per role" in the handover (hidden: Workflows, Sites, Collecties, Groepen,
-  Rapporten, Documenten, Help; `WAGTAIL_WORKFLOW_ENABLED = False`); our *Handleiding* item for everyone; dashboard
+  Rapporten, Documenten, Help, and the sidebar search; owner decision after the M6 review: Wagtail's sidebar search only finds
+  page and image titles, never activities or trainers, and would mislead editors. Every list keeps its own search box;
+  `WAGTAIL_WORKFLOW_ENABLED = False`); our *Handleiding* item for everyone; dashboard
   panels "Snel aan de slag" (four buttons and a guide link), "Nieuwe berichten (n)", "Er staan geen activiteiten
   gepland", "E-mailmeldingen staan uit" (administrators); "Bekijk op de website" after saving slots, closures,
   one-off changes, groups, FAQ, activities, trainers and club information (`core/admin_links.py`); a visible
