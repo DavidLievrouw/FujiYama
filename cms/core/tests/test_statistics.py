@@ -72,6 +72,7 @@ def test_guide_mentions_statistics_only_while_they_are_on(verified_admin_client,
         body = verified_admin_client.get("/beheer/handleiding/").content.decode()
     assert ("telt anoniem hoeveel mensen" in body) is mentioned
     assert ("Het menu <strong>Statistieken</strong>" in body) is mentioned
+    assert ("Bezoekersstatistieken met Matomo" in body) is mentioned
 
 
 def test_default_privacy_text_mentions_the_anonymous_statistics(client, home):

@@ -35,6 +35,9 @@
         {% if is_administrator %}
           <li><a href="#gebruikers">Gebruikers beheren (beheerders)</a></li>
           <li><a href="#technisch">Technische instellingen (beheerders)</a></li>
+          {% if statistics_enabled %}
+            <li><a href="#statistieken">Bezoekersstatistieken met Matomo (beheerders)</a></li>
+          {% endif %}
         {% endif %}
       </ol>
     </nav>
@@ -258,14 +261,36 @@
           <strong>Instellingen → Doorverwijzingen</strong> stuurt een oud webadres door naar een nieuwe pagina.
         </p>
         <p>
-          {% if statistics_enabled %}
-            Het menu <strong>Statistieken</strong> opent het overzicht van de bezoekersaantallen (aparte aanmelding,
-            alleen voor beheerders).
-          {% endif %}
           Het startscherm meldt aan beheerders wanneer e-mailmeldingen uit staan of mislukt zijn. E-mail wordt
           aangezet door wie de server beheert, niet in dit beheer.
         </p>
       </section>
+
+      {% if statistics_enabled %}
+        <section id="statistieken" aria-labelledby="statistieken-heading" class="fy-guide__admin">
+          <h2 id="statistieken-heading">15. Bezoekersstatistieken met Matomo (beheerders)</h2>
+          <p>
+            Het menu <strong>Statistieken</strong> opent <strong>Matomo</strong>, het programma dat anoniem telt
+            hoeveel mensen de website bezoeken en welke pagina's ze bekijken. Matomo draait op de eigen server van de
+            club: er gaan geen gegevens naar derden, er worden geen cookies geplaatst en er is geen cookiemelding
+            nodig. Het menu zie je alleen als beheerder.
+          </p>
+          <ul>
+            <li>
+              Matomo heeft een <strong>eigen aanmelding</strong>, los van dit beheer. Nieuwe Matomo-accounts maak je in
+              Matomo zelf aan, onder <strong>Beheer</strong>.
+            </li>
+            <li>
+              Bezoeken van aangemelde gebruikers (dus ook jouw eigen bezoeken terwijl je in dit beheer bent aangemeld)
+              worden niet geteld.
+            </li>
+            <li>
+              De privacytekst onder het contactformulier vermeldt het anoniem tellen in een aparte zin. Laat die zin
+              staan zolang Matomo aan staat (zie <a href="#privacy">De privacytekst</a>).
+            </li>
+          </ul>
+        </section>
+      {% endif %}
     {% endif %}
   </div>
 {% endblock %}
