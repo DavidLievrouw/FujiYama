@@ -408,5 +408,10 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   `docker-compose.yml` otherwise (compare `docker compose ... config` of both). Stack variables behave like `.env`: no
   quotes, no `$` in values. `container_name`, fixed volume and network names make the stack name irrelevant, but keep it
   `fuji-yama`. Every `docker exec` of the runbook becomes a Portainer container console.
+- **M9 – Matomo `config:set`:** the value is parsed as JSON, so `General.proxy_ips[]=1.2.3.4` fails ("could not parse
+  value as JSON"). Arrays are set whole: `config:set 'General.proxy_ips=["1.2.3.4"]'`; removing one entry is
+  `config:delete --section=General --key=proxy_ips --value=1.2.3.4`. The README had the wrong form until the owner hit it
+  in production: run every command of a runbook once locally before handing it over. `<placeholders>` in a command are
+  not shell text (bash reads `<name>` as a redirect).
 - **M9 – still unverified:** the 390 px admin check (open since M3) and an offline build were never done;
   list them as unverified instead of implying coverage.

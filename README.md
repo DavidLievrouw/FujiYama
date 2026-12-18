@@ -111,14 +111,25 @@ archiving is off). **Production** has the same two services without a profile (`
    (`https://fuji-yama.dalion.eu`; at go-live add `https://www.fuji-yama-karate.be` as second URL of the same site),
    time zone Europe/Brussels, currency EUR.
 2. `docker exec -u www-data <matomo> php console core:update --yes` (creates the tracking columns the wizard leaves out;
-   tracking returns HTTP 400 until this ran).
-3. Lock the installation down:
-   `docker exec -u www-data <matomo> php console config:delete "General.installation_in_progress"` if it is still set,
-   then `config:set` for `General.enable_installer=0`, `General.enable_auto_update=0`,
-   `General.enable_internet_features=0`, `General.enable_marketplace=0`,
-   `General.enable_browser_archiving_triggering=0`, `General.browser_archiving_disabled_enforce=1`. In production also
-   `General.force_ssl=1`, `General.assume_secure_protocol=1`, `General.proxy_client_headers[]=HTTP_X_FORWARDED_FOR`
-   and `General.proxy_ips[]=<TRUSTED_PROXY address>` so Matomo sees the visitor's address, not the proxy's.
+   tracking returns HTTP 400 until this ran). `<matomo>` is the container name, not literal text: `fuji-yama-local-matomo`
+   locally, `fuji-yama-matomo` in production.
+3. Lock the installation down. `config:set` reads the value as JSON: numbers as they are, **arrays as a full JSON
+   array in single quotes** (the `Key[]=value` form fails with "could not parse value as JSON"):
+
+   ```bash
+   docker exec -u www-data <matomo> php console config:delete General.installation_in_progress   # only if it is still set
+   docker exec -u www-data <matomo> php console config:set General.enable_installer=0 General.enable_auto_update=0 \
+     General.enable_internet_features=0 General.enable_marketplace=0 \
+     General.enable_browser_archiving_triggering=0 General.browser_archiving_disabled_enforce=1
+   # production only: Matomo must see the visitor's address, not the proxy's
+   docker exec -u www-data <matomo> php console config:set General.force_ssl=1 General.assume_secure_protocol=1
+   docker exec -u www-data <matomo> php console config:set 'General.proxy_client_headers=["HTTP_X_FORWARDED_FOR"]'
+   docker exec -u www-data <matomo> php console config:set 'General.proxy_ips=["<TRUSTED_PROXY address>"]'
+   ```
+
+   Replace `<TRUSTED_PROXY address>` by the value of `TRUSTED_PROXY` (an IP address of nginx-proxy-manager on the
+   `proxy` network; Matomo wants an address, not a name). Check with `config:get General.proxy_ips`; to remove one
+   array value use `config:delete --section=General --key=proxy_ips --value=<address>`.
 4. In Matomo, *Administration > Privacy > Anonymize data*: mask 2 bytes (also for enrichment), force cookieless tracking;
    delete raw visit logs after 180 days (*Regularly delete old raw data*); Do Not Track support on (default). In
    *System > General settings* require two-factor authentication for all users.

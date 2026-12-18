@@ -223,7 +223,8 @@ Follow "First-time setup" in the README (section "Visit statistics (Matomo, R59)
   (`MATOMO_SITE_ID=1`). At the host name move (section 13.1) add the new URL to the same site.
 - Container name in the commands: `fuji-yama-matomo`.
 - Step 3 of that list includes the production-only settings (`force_ssl`, `assume_secure_protocol`, the proxy headers
-  and `proxy_ips` = the `TRUSTED_PROXY` address): do not skip them.
+  and `proxy_ips` = the `TRUSTED_PROXY` address, as JSON arrays): do not skip them. In a Portainer console type the
+  commands without `docker exec -u www-data fuji-yama-matomo` and choose user `www-data`.
 - Step 4 includes requiring two-factor authentication for all Matomo users.
 
 Afterwards remove the access list of 5.2 from the statistics host (the login is protected by Matomo's own password and
