@@ -425,3 +425,8 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   `restore-fujiyama.ps1`) and the owner rotates what was exposed.
 - **M9 – still unverified:** the 390 px admin check (open since M3) and an offline build were never done;
   list them as unverified instead of implying coverage.
+- **M9 – nginx redirects:** `location = /contact/` makes nginx itself answer `/contact` with a 301, built from its own
+  plain-HTTP listener: `http://<host>/contact/` in production (and no port locally). Django's slash redirects are
+  relative, nginx's are not, so `absolute_redirect off;` in the server block. A test client cannot see this (nginx is not
+  in it): `postdeploy_check.py` asks the five no-slash paths. The old JouwWeb URLs had no trailing slash, which is why
+  it mattered for SEO (runbook 13.2).

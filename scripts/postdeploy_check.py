@@ -121,6 +121,19 @@ def check_pages(site: Site, report: Report, matomo_url: str) -> str:
     return home_html
 
 
+def check_slashless_paths(site: Site, report: Report) -> None:
+    # The old JouwWeb site had no trailing slashes, so these are the URLs search engines and visitors still use.
+    for path in PAGES[1:]:
+        response = site.get(path.rstrip("/"))
+        location = response.header("location")
+        stays_on_https = location == path or location.startswith(f"{site.base}{path}")
+        report.check(
+            response.status == 301 and stays_on_https,
+            f"{path.rstrip('/')} redirects once, permanently, to {path} (no http:// hop)",
+            f"{response.status} {location}",
+        )
+
+
 def check_headers(site: Site, report: Report, matomo_url: str) -> None:
     home = site.get("/")
     csp = home.header("content-security-policy")
@@ -408,6 +421,7 @@ def main() -> int:
     report = Report()
     print(f"Checking {site.base} at {datetime.now(UTC):%Y-%m-%d %H:%M:%S} UTC\n")
     home_html = check_pages(site, report, matomo_url)
+    check_slashless_paths(site, report)
     check_headers(site, report, matomo_url)
     check_compression(site, report)
     check_files(site, report, home_html)

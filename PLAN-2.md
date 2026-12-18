@@ -807,7 +807,13 @@ compressed `/contact/` and `/beheer/login/` until the owner added `gzip off;` to
 `motorsports_net`) works; Matomo `proxy_ips` is set to the same address. The `TEST` message was deleted. **The owner
 approved the content review (section 10), except for the e-mail.** Open: the day-1 resource check (runbook section 11,
 owner, 19/12/2026), switching e-mail on (7.4), and the two unverified items above. M9 is therefore **deployed and
-content-approved; the final close-out waits for section 11.**
+content-approved; the final close-out waits for section 11.** **Found while writing the SEO checklist (runbook 13.2):**
+the old JouwWeb site is live on `www.fuji-yama-karate.be` with six addresses without trailing slash (`/`, `/karate`,
+`/training`, `/kalender`, `/over-ons`, `/contact`), so the move is a replacement on the same host, not a change of address.
+nginx answered `/contact` with a 301 to `http://` (no HTTPS, port lost): fixed with `absolute_redirect off;` in
+`docker/nginx.conf.template` (the production `web` image must be rebuilt and re-imported), plus a new post-deploy check.
+Open owner decision: R9 has no legacy redirects, which drops `/karate` (history of karate and belt colours, old sitemap);
+the runbook recommends one 301 from `/karate` to *Over ons* through the admin's *Doorverwijzingen* (no code change).
 
 ### Handover to the next agent (state after M9)
 

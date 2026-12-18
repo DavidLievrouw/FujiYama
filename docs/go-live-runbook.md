@@ -314,7 +314,8 @@ uv run python ..\scripts\postdeploy_check.py https://fuji-yama.dalion.eu --matom
 ```
 
 The first script is plain GETs: the five pages, `robots.txt`, `sitemap.xml`, the 404 page, `/beheer/`, headers and CSP
-(public and admin), compression headers, certificate and HTTP-to-HTTPS redirect, cookies, and the statistics host.
+(public and admin), compression headers, the old no-slash addresses (one 301, no `http://` hop), certificate and
+HTTP-to-HTTPS redirect, cookies, and the statistics host.
 Lighthouse runs on mobile; the targets are accessibility, best practices and SEO 100 and performance 95 or higher. No
 load, no scans, no attack probes against production (R60).
 
@@ -398,13 +399,67 @@ That is why every update starts with a backup and a version tag (section 13.4).
 DNS and the new proxy host are yours. In the code nothing changes except `.env`: `SITE_URL`, `ALLOWED_HOSTS`,
 `CSRF_TRUSTED_ORIGINS` (and `MATOMO_URL` if the statistics host moves too; it then needs a new certificate and an extra URL
 in the Matomo site), followed by `docker compose up -d`. Canonical URLs, `og:` tags, the sitemap and `robots.txt` follow
-`SITE_URL`. Decide what happens to the old host name (a redirect from `fuji-yama.dalion.eu` in nginx-proxy-manager).
+`SITE_URL`. The search-engine steps of this move are in 13.2: do them together with this section.
 
-### 13.2 Indexing (R52)
+### 13.2 Search engines (SEO) at the move (R52, R9)
 
-The site is always indexable, also on `fuji-yama.dalion.eu`. Expect the staging host to have been indexed before the
-move: handle it in Google Search Console (remove the old host or redirect it permanently), and submit the new
-`sitemap.xml` there. Nothing in the code switches indexing on or off.
+`www.fuji-yama-karate.be` is the address Google already knows: the JouwWeb site lives there today. The new site takes over
+the **same host name**, so this is a replacement, not a change of address. That is the good case: the ranking stays, as
+long as the old addresses keep working. Checked on the live old site (18/12/2026): its sitemap lists `/`, `/karate`,
+`/training`, `/kalender`, `/over-ons` and `/contact` (**no trailing slash**), `http://` and the bare domain redirect to
+`https://www.`, and the page titles are just "Training", "Kalender" and so on.
+
+**Before the switch**
+
+- [ ] **Search Console.** Make sure `www.fuji-yama-karate.be` is a verified property you control (a *URL prefix* property
+      for `https://www.fuji-yama-karate.be/`, or a *Domain* property). Verification by DNS TXT record survives the move;
+      verification by an HTML file or a meta tag on JouwWeb does **not**: verify by DNS first. Check that the property has
+      data, so you can compare afterwards.
+- [ ] **Write down the baseline:** in Search Console, the indexed pages (*Pages* report), the last 3 months of clicks and the
+      top queries. Export them. Matomo only counts from the day of the switch; JouwWeb's own statistics disappear when it
+      is cancelled.
+- [ ] **Lower the DNS TTL** of the `www` and bare-domain records to 300 seconds a day before the switch, so a mistake is
+      undone quickly. Leave the MX, SPF, DKIM and DMARC records alone (13.3).
+- [ ] **Decide `/karate`.** The old site has a page `/karate` (history of karate and the belt colours) that the new site
+      does not have. Its history text now lives on *Over ons* (R9 chose no legacy redirects; this is the one case where I
+      recommend an exception). Without a redirect `/karate` becomes a 404 and the page drops out of the search results.
+      With one: as administrator open *Instellingen > Doorverwijzingen*, add one with *Verwijs door vanaf* `/karate`,
+      *Stuur door naar een pagina* = *Over ons*, and *Permanent* on. No code change. (If you decide against it, nothing needs
+      doing.) The belt colours of the old page are not on the new site.
+- [ ] **Certificate** for `www.fuji-yama-karate.be` **and** `fuji-yama-karate.be` in nginx-proxy-manager (Let's Encrypt).
+
+**At the switch** (in this order, a short outage is acceptable)
+
+1. Update the stack variables (`SITE_URL`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`) and the proxy host to the new name; point
+   `www` at the server (replacing the CNAME to `website-rendering.jouwweb.nl`).
+2. **The bare domain must keep redirecting:** `fuji-yama-karate.be` and `http://` of both names go with a **301** to
+   `https://www.fuji-yama-karate.be/`, **keeping the path** (nginx-proxy-manager: *Redirection Host*, scheme `https`,
+   forward `www.fuji-yama-karate.be`, *Preserve Path* on, status 301, with the certificate). JouwWeb does this today; if it
+   is forgotten, the bare domain stops working.
+3. **The staging host.** Make `fuji-yama.dalion.eu` a 301 *Redirection Host* to `https://www.fuji-yama-karate.be/` with
+   *Preserve Path* on (R52: it may have been indexed; two hosts with the same content compete with each other). Keep this
+   redirect for good.
+4. Run the section 9 script against the new host. It also checks that the old no-slash addresses (`/training`, `/kalender`,
+   `/over-ons`, `/contact`) answer one **301** to the new address and stay on `https`. The home page canonical must be
+   `https://www.fuji-yama-karate.be/`, and every page must be indexable (no `noindex`).
+5. Add the new host as an extra URL in the Matomo site (section 6) and reload the home page once to see the visit.
+
+**After the switch**
+
+- [ ] **Search Console:** submit `https://www.fuji-yama-karate.be/sitemap.xml` again (same address as the old sitemap, now with
+      the five new addresses), and use *URL inspection* on `/` and `/training/`: *Request indexing*. Google follows the 301s
+      by itself; expect the results to change over days to a few weeks. No "change of address" tool is needed (same host).
+- [ ] **Watch for two weeks:** *Pages* (404 or redirect errors, "Duplicate, Google chose a different canonical"),
+      *Sitemaps* (all five discovered) and clicks against the baseline. A short dip is normal; a lasting drop means
+      an address was missed: the *Pages* report names it, and an administrator can add it under *Doorverwijzingen*.
+- [ ] **Search results text:** the new titles and descriptions are written for the search results (for example "Shotokan
+      karate voor jong en oud | Fuji-Yama Karate Wachtebeke"). Reword them under *Pagina-instellingen > SEO* if the club
+      wants other words; keep "karate" and "Wachtebeke" in them.
+- [ ] **Links from elsewhere:** the host stays the same, so only paths without a trailing slash or `/karate` differ, and
+      those redirect. Still, update the club's own listings to the new addresses: the Facebook page, a Google Business
+      Profile if the club has one, any club directory or federation page, and flyers.
+- [ ] **Keep the redirects for at least a year.** Never switch indexing off or use `noindex` on a live host (R52).
+- [ ] Raise the DNS TTL again after a week of stable running.
 
 ### 13.3 Domain and mailbox (R10)
 

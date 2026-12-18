@@ -78,6 +78,10 @@ http {
     listen 80 default_server;
     server_name _;
 
+    # nginx redirects /contact to /contact/ itself (the exact location below). Relative, because behind the proxy it
+    # would otherwise build http://<host>/contact/ from its own plain-HTTP listener.
+    absolute_redirect off;
+
     client_max_body_size 128k;
     client_body_timeout 15s;
     client_header_timeout 15s;
