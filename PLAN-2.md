@@ -1,7 +1,7 @@
 # Fuji-Yama Karate Wachtebeke – Phase 2: responsive site with a CMS
 
-Status: **M1–M6 built and approved** (see the status paragraphs under §8); M7–M9 remain (M8 is the efficiency and
-performance pass, R62; go-live is M9). Owner decisions and analyst review are
+Status: **M1–M6 built and approved; M7 built, awaiting review** (see the status paragraphs under §8); M8–M9 remain
+(M8 is the efficiency and performance pass, R62; go-live is M9). Owner decisions and analyst review are
 complete; the analyst review of M6–M9 (after M5; M8 added later) is recorded in §9b/§9c and the milestone texts. Phase 1 (the
 approved mock-up) is described in [`PLAN.md`](PLAN.md). **§9b holds the accepted decisions: where it differs from an
 older sentence in this document, §9b wins.** Accepted refinements are merged into the relevant sections; §9c supplies
@@ -719,17 +719,35 @@ screenshots were retaken. `pytest`: 366 passed, 1 skipped. Lessons are in `AGENT
 Note: `seed_content` also removes all
 authenticators, so after the reseed for the usability test every administrator sets up 2FA again at sign-in.
 
-### Handover to the next agent (state after M6)
+**Status (M7):** M7 implemented on branch `m7-security-matomo` (branched from `m6-hardening`, local commits, **awaiting
+the owner's review**). Three parts, one commit each:
+- **ALTCHA (R61):** invisible proof of work on the contact form, self-hosted widget, server-side challenge and
+  verification bound to the signed form nonce, default `ALTCHA_COST` 10000, Dutch no-JavaScript notice. The form cannot
+  be sent without JavaScript (the one documented exception).
+- **Matomo (R59):** own `matomo` and `matomo-archiver` services (derived image, pinned), own database and user, local
+  profile `stats` on `127.0.0.1:8081`, tracker and CSP origin added only when `MATOMO_URL` is set, no cookies, no
+  tracker for signed-in users, privacy sentence on the contact page, Dutch guide paragraphs shown only when enabled.
+- **Security hardening (R60):** the checklist with results is in the README ("Security checklist"). Fixed: `/_web_ok`
+  was reachable from outside, a damaged image upload gave a 500, deleting an authenticator device without `user_id`
+  gave a 500, the CSRF cookie lacked HttpOnly, base images now get OS updates at build time, nginx's error log is
+  `crit` only (it carries addresses and request lines). New `cms/core/tests/test_security.py` (authorisation matrix for
+  anonymous and editor, uploads, device rules incl. the R42 coverage deferred since M1) and header-injection tests.
+  `pytest`: 425 passed, 1 skipped. **Outstanding / accepted:** an editor can open a few report pages by URL (hidden in
+  the menu only; page-level data; low); the admin CSP needs `unsafe-inline` (Wagtail); Trivy lists upstream-unfixed
+  Debian CVEs (cms 23, Matomo 107); production-only checks wait for the first deploy (R53); the editor usability test
+  (`docs/usability-test.md`) has still not been run. Pitfalls are in `AGENTS.md` (entries marked M7).
 
-Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M6 entry before debugging), this plan
+### Handover to the next agent (state after M7)
+
+Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M7 entry before debugging), this plan
 (§8 milestones, R58 workflow, §9b, §9c), `README.md` (commands, backup/restore, break-glass). Work one milestone at a
 time and stop for the owner's OK at the end (R58).
 
 **Git state**
 - M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home`, M5 on `m5-calendar`,
-  M6 on `m6-hardening` (each branched from the previous one, commits on top). M1–M6 are pushed and approved. Unless the owner says they were
-  merged, branch M7 from the M6 branch:
-  `git checkout -b m7-security-matomo` (name per R58). Never merge, push to production or deploy; push only when asked.
+  M6 on `m6-hardening`, M7 on `m7-security-matomo` (each branched from the previous one, commits on top). M1–M6 are
+  pushed and approved; M7 is local until the owner asks to push. Unless the owner says they were merged, branch M8
+  from the M7 branch (name per R58). Never merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
 
@@ -770,11 +788,16 @@ time and stop for the owner's OK at the end (R58).
   `training/_weekly_hours.html`, `_break_banner.html`, `_upcoming.html` and the shared item `_event_item.html`. `docker/nginx.conf.template` and
   `docker/proxy-cms.conf` hold the contact limiting.
 
-**What M7 starts from**
-- First finish M6: the owner runs the editor usability test with `docs/usability-test.md` (fresh seed first); the
-  agent fixes the problems found and updates the guide and its screenshots; the owner checks the fixes and accepts M6.
-- M7 (§8, R59, R60, R61): security hardening, self-hosted cookieless Matomo and ALTCHA on the contact form. The
-  README already has "Backup and restore" (add the `matomo` database and volume) and "Break-glass".
+**What M8 starts from**
+- M8 (§8, R62): the measured efficiency pass over the finished stack; read R62 and the M8 row first. Matomo, ALTCHA and
+  the R60 checklist are in place: every gate must stay green (`pytest`, ruff, Lighthouse, the README security checklist).
+- The editor usability test with `docs/usability-test.md` is still pending (fresh seed first); the agent fixes the
+  problems found and updates the guide and its screenshots. The README "Backup and restore" already names Matomo's
+  database and volume.
+- The M7 scope below is done and kept for reference.
+
+**What M7 started from**
+- M7 (§8, R59, R60, R61): security hardening, self-hosted cookieless Matomo and ALTCHA on the contact form.
 - The M6 scope below is done and kept for reference.
 
 **What M6 started from**

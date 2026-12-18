@@ -306,3 +306,36 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   rebuild (`docker compose ... up --build -d`), verify as editor and as administrator in Playwright, commit and push.
   Check a claim before answering "why does X not work": the sidebar search was first described as covering snippets,
   and it does not. Local mail goes to Mailpit, so "Verstuurd" on a message means delivered to Mailpit.
+- **M7 – Matomo image:** the official image declares `VOLUME /var/www/html`, so its code lives in an anonymous volume
+  that survives recreate: after an image bump run `docker compose rm -sfv matomo matomo-archiver`, then
+  `up -d --build`, then `php console core:update --yes`. `cap_drop ALL` needs CHOWN, DAC_OVERRIDE, FOWNER, SETUID,
+  SETGID, NET_BIND_SERVICE and KILL (archiver: CHOWN, DAC_OVERRIDE, FOWNER). Starting both containers at once on a
+  fresh config volume makes the unpack (tar) fail: start one, let it finish. After the install wizard run
+  `core:update --yes` (tracking returns 400 until the columns exist) and
+  `config:delete General.installation_in_progress`.
+- **M7 – Matomo in tests and browsers:** HeadlessChrome is treated as a bot (400 from `matomo.php`) because of the
+  `userAgentData` client hints: use a normal user agent plus an init script setting `navigator.userAgentData` to
+  undefined; `Tracker.debug=1` shows the reason. The strict CSP blocks Playwright's `wait_for_function`: poll with
+  `evaluate`. Test settings must pop `MATOMO_URL`, or the tracker and CSP origin leak into every test. `MATOMO_URL`
+  is validated with a strict regex because it is injected into the CSP. A form hidden until JavaScript loads (ALTCHA)
+  caused layout shift: reserve its space in CSS.
+- **M7 – ALTCHA:** `ALTCHA_COST` default 10000; measured on the local stack, see the README. Tests use a low cost and
+  the library's `solve_challenge`. Never enable the widget's `setCookie` option.
+- **M7 – images and scans:** the pinned base images carry unfixed OS CVEs; the Dockerfile runs `apt-get upgrade` /
+  `apk upgrade` (cached layer: `--pull --no-cache` for fresh fixes). Trivy: run `aquasec/trivy` with the docker socket
+  and a `trivy-cache` volume, `--scanners vuln` and `--scanners secret`; the remaining findings have no upstream fix.
+  ZAP: `docker run --network container:fuji-yama-local-web ... zap-baseline.py -t http://localhost/` (the local
+  `ALLOWED_HOSTS` only accepts `localhost`). gitleaks: use the `git` subcommand (history). `--no-git` would read the
+  working tree including `prompt-history.txt`, which must never be read.
+- **M7 – nginx:** `return` runs in the rewrite phase, before the access phase: `allow`/`deny` next to a `return`
+  does nothing (`/_web_ok` was open to everyone). Use `if ($realip_remote_addr != 127.0.0.1) { return 404; }`. The
+  error log carries the visitor address and the request line: it is set to `crit` (privacy rule).
+- **M7 – Wagtail/Django findings:** a truncated or damaged image gave a 500 because Wagtail's
+  `check_image_pixel_size` lets the Pillow `OSError` escape: `DamageSafeImageField` (`core/forms.py`) is swapped in
+  `ClubImageForm.__init__` (the form field class is fixed by `formfield_callback`). The 2FA device delete view crashed
+  when `user_id` was not posted: success URLs use the owner read from the database. `CSRF_COOKIE_HTTPONLY = True` is
+  safe because no script reads the cookie (forms post the token as a hidden field). Editors can open some report
+  pages by URL (they are only hidden from the menu): accepted as low.
+- **M7 – security tests:** a sweep over `admin_paths()` must skip `/beheer/logout/` (a GET logs the client out and
+  every later request looks anonymous) and `failwhale`. A test `Client(raise_request_exception=False)` returns the 500
+  instead of raising. Prove a regression test by `git stash push <file>`, run, `git stash pop`.
