@@ -762,6 +762,13 @@ alternative `gzip_static` would keep strong ETags but adds a build step for 0.25
 instead of 32m, its tmpfs counts as memory), `mailpit`, Matomo and the archiver the formula of §9c.11 section 5 was not
 applied literally, with reasons in the README table; (4) the baseline Lighthouse for the home page was 96, not the 97
 recorded at M6. **M8 is approved by the owner.**
+**Closed after approval (gaps found when the owner asked what the plan left undone):** Lighthouse desktop (100 on all
+five pages, tracker with and without: Matomo costs about 25 KiB per page, no score effect); first view after a reseed
+(1.2 s on `/`, 1.0 s on `/over-ons/`, under the 1.5 s threshold, so no prerendering in the seed); admin query counts
+analysed on the large dataset, which found and fixed an N+1 on "Voor wie?" in the closure and one-off change lists
+(66 to 17 queries; ceilings for all admin lists are now tests, `pytest`: 456 passed, 1 skipped); engine timing over
+13 months 9.1 ms median; clean-checkout build of both targets (no dependency changed; an offline build was not
+tried); `docker history` layers. Details in the README. Still not verified: the admin at 390 px (open since M3).
 
 ### Handover to the next agent (state after M8)
 

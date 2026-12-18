@@ -91,6 +91,10 @@ class ClosurePeriodViewSet(ScheduleViewSet):
         Column("who", label="Voor wie?", accessor=_groups),
     ]
     list_per_page = 50
+
+    def get_queryset(self, request):
+        return ClosurePeriod.objects.prefetch_related("groups")
+
     edit_handler = ObjectList(
         [
             FieldPanel("title"),
@@ -114,6 +118,10 @@ class SessionOverrideViewSet(ScheduleViewSet):
         "title",
     ]
     list_per_page = 50
+
+    def get_queryset(self, request):
+        return SessionOverride.objects.prefetch_related("groups")
+
     edit_handler = ObjectList(
         [
             FieldPanel("upcoming_date"),

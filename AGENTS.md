@@ -376,6 +376,13 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   not a queryset call. Related objects of an inline child (`self.cards`) need `.select_related(...)` in
   `get_context` and the template must use that context variable. Prove an N+1 fix by comparing rendered HTML before and
   after (the oracle in `scripts/measure.py`) and keep the counts as test ceilings (`test_query_counts.py`).
+- **M8 – snippet lists and renditions:** a snippet viewset column over a many-to-many field ("Voor wie?") costs one
+  query per row: give the viewset `get_queryset` with `prefetch_related(...)` and keep a query-count ceiling per admin
+  list (`ADMIN_CEILINGS` in `test_query_counts.py`, large dataset, administrator and editor). Wagtail keeps renditions
+  in a per-process cache: to measure a first view, delete the renditions and run the requests in a fresh
+  `manage.py shell` process (script through stdin: the container root is read-only, `docker cp` fails), not against
+  the running gunicorn. Check a milestone's contract line by line at its end; a Lighthouse preset, a state or a
+  measurement that is named in the contract but skipped is a gap, not a detail.
 - **M8 – Matomo:** Apache prefork defaults let a burst of tracking hits grow the container to ten workers (218 MiB);
   a version-controlled `docker/matomo-mpm.conf` (6 workers) cut that by 56% with the same latency. The benchmark adds
   visits to the local Matomo database; the `seed_content` reset does not remove them.

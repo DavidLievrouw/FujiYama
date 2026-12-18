@@ -230,6 +230,36 @@ The `cms` idle goal of -15% was **not met** (-12%). Of that, only the bytecode (
 rest is the difference between a baseline taken on a used database and the final run on a freshly seeded, freshly
 restarted stack, so it is reported but not credited to a change.
 
+### Checked after the M8 review (closing the contract gaps)
+
+- **Lighthouse desktop and the tracker** (n=3 per page; accessibility, best practices and SEO 100 in every run).
+  "Without tracker" blocks `stats.js` and the Matomo origin on a stack that has `MATOMO_URL` set:
+
+  | Preset | Tracker | Performance | Transfer per page |
+  | --- | --- | --- | --- |
+  | Mobile | with | home 97; others 100 | home 537 KiB; training, kalender 115; over-ons 240; contact 157 |
+  | Mobile | without | home 97; others 100 | home 512; training, kalender 90; over-ons 215; contact 132 |
+  | Desktop | with | 100 on all five | home 460; training, kalender 115; over-ons 476; contact 157 |
+  | Desktop | without | 100 on all five | home 435; training, kalender 90; over-ons 451; contact 132 |
+
+  Matomo costs about 25 KiB per page and has no effect on the scores.
+- **First view after a reseed.** Renditions are made on first use. With all renditions deleted and a fresh process,
+  the first request took 1.2 s for `/` and 1.0 s for `/over-ons/` (55 renditions made in total), the second 15 and
+  11 ms; the other pages need none (10-13 ms). That is under the 1.5 s threshold, so `seed_content` does not need to
+  prerender. Do not measure this against a running gunicorn: Wagtail keeps renditions in a per-process cache.
+- **Admin query counts** (administrator and editor, large dataset; ceilings in `test_query_counts.py`). Flat on every
+  list: dashboard 32-33, slots, trainers, FAQ, groups and messages 15-18, images 20-21, account 21-23, handleiding
+  14-15. Found and fixed: the closure and one-off change lists asked for "Voor wie?" once per row (66 queries against
+  17 on seeded data); `get_queryset` with `prefetch_related("groups")` brings both to 17. The Home page edit form
+  costs 57 queries (Wagtail's own, not changed). The running stack needs a rebuild to get the fix.
+- **Schedule engine.** `sessions_between` over 13 months on the large dataset (394 sessions): median 9.1 ms, maximum
+  11.5 ms (baseline 7.8 ms for 12 months; goal under 50 ms).
+- **Clean checkout.** `git archive HEAD` built into a temporary folder builds both targets (`cms`, `web`). No
+  dependency changed since the M7 baseline (`uv.lock` and `pyproject.toml` are identical); the only new fetch is
+  the pinned `nginx:1.31.10-alpine3.24-slim` tag. A build without network access was not tried.
+- **`cms` image layers:** base Python 41 MB plus 65 MB system packages (+1.3 MB), virtual environment 196 MB,
+  application 4.2 MB, compiled bytecode and static files 10 MB.
+
 ### Adopted
 
 - **Tests out of the image** (`.dockerignore`): -315 KB; nothing in production imports them.
