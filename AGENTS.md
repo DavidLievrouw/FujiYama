@@ -368,7 +368,8 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   (`realip` and `gzip_static` modules included). Test files are excluded in `.dockerignore`, so production code must
   never import a test helper. A `tmpfs` counts as container memory: a 32m tmpfs needs a `mem_limit` above 32m.
 - **M8 – nginx gzip:** compression makes the ETag weak (`W/"..."`) and drops `Accept-Ranges`; the header-diff gate
-  must list both. Keep `gzip off` on `/beheer/` and the contact page (BREACH). `gzip_static` saved 0.25 ms per request
+  must list both (the owner accepted them at M8; the plan's gate now names them). Keep `gzip off` on `/beheer/` and
+  the contact page (BREACH). `gzip_static` saved 0.25 ms per request
   and was not worth a build step. An interactive `python -` started by a typo (a here-string piped into `cd`) flooded
   the output with 111 MB: pipe scripts to `uv run python -` only on their own line, or write them to a file.
 - **M8 – Wagtail queries:** `select_related` on a `BaseSiteSetting` is the class attribute `select_related = [...]`,

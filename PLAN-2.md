@@ -1,7 +1,7 @@
 # Fuji-Yama Karate Wachtebeke – Phase 2: responsive site with a CMS
 
-Status: **M1–M7 built and approved; M8 built, awaiting the owner's review** (see the status paragraphs under §8); M9
-remains (M8 is the efficiency and performance pass, R62; go-live is M9). Owner decisions and analyst review are
+Status: **M1–M8 built and approved** (see the status paragraphs under §8); M9 remains (M8 was the efficiency and
+performance pass, R62; go-live is M9). Owner decisions and analyst review are
 complete; the analyst review of M6–M9 (after M5; M8 added later) is recorded in §9b/§9c and the milestone texts. Phase 1 (the
 approved mock-up) is described in [`PLAN.md`](PLAN.md). **§9b holds the accepted decisions: where it differs from an
 older sentence in this document, §9b wins.** Accepted refinements are merged into the relevant sections; §9c supplies
@@ -740,8 +740,8 @@ the owner** after the manual review. Three parts, one commit each:
   review: the guide got its own Matomo section (administrators, only while `MATOMO_URL` is set). Pitfalls are in
   `AGENTS.md` (entries marked M7).
 
-**Status (M8):** M8 implemented on branch `m8-efficiency` (branched from `m7-security-matomo`), **awaiting the owner's
-review**. Contract §9c.11, decision R62. The full before/after table, the adopted and rejected changes with figures,
+**Status (M8):** M8 implemented on branch `m8-efficiency` (branched from `m7-security-matomo`), reviewed and
+**approved** by the owner. Contract §9c.11, decision R62. The full before/after table, the adopted and rejected changes with figures,
 the method and the final limits are in the README ("Performance and resources"); pitfalls are in `AGENTS.md` (entries
 marked M8). Adopted: tests excluded from the image, compiled bytecode (start-up 3.2 to 1.7 s, image +48 MB),
 `web` on `nginx:1.31.10-alpine3.24-slim` (129.8 to 53.4 MB), gzip for text (HTML+CSS+JS -61 to -72%, off for `/beheer/`
@@ -754,11 +754,14 @@ migration. `pytest`: 432 passed, 1 skipped; ruff and `makemigrations --check` cl
 unchanged (UID 10001, read-only roots, all capabilities dropped, gunicorn unreachable from the database network);
 rendered HTML of seven pages byte-identical; Lighthouse mobile home 97 (baseline 96), others 100; from-scratch
 `up --build` with a new media volume, seed reset and a backup/restore round trip pass; no OOM kill, restart count 0.
-**Deviations to review:** (1) the `cms` idle goal of -15% is **not met** (-12%; only bytecode, -3 MiB, is a demonstrated
-cause); (2) nginx's compression makes the ETag of compressed responses weak and drops `Accept-Ranges`, two header
-differences beyond the three the gate allows; (3) for `web` (64m instead of 32m, its tmpfs counts as memory), `mailpit`,
-Matomo and the archiver the formula of §9c.11 section 5 was not applied literally, with reasons in the README table;
-(4) the baseline Lighthouse for the home page was 96, not the 97 recorded at M6.
+**Deviations (reviewed):** (1) the `cms` idle goal of -15% is **not met** (-12%; only bytecode, -3 MiB, is a
+demonstrated cause); (2) nginx's compression makes the ETag of compressed responses weak and drops `Accept-Ranges`, two
+header differences beyond the three the gate listed: **accepted by the owner**, the gate wording in §9c.11 now names them
+(no browser behaviour is lost; ranges matter only for large downloads and media, which are not compressed; the
+alternative `gzip_static` would keep strong ETags but adds a build step for 0.25 ms per request); (3) for `web` (64m
+instead of 32m, its tmpfs counts as memory), `mailpit`, Matomo and the archiver the formula of §9c.11 section 5 was not
+applied literally, with reasons in the README table; (4) the baseline Lighthouse for the home page was 96, not the 97
+recorded at M6. **M8 is approved by the owner.**
 
 ### Handover to the next agent (state after M8)
 
@@ -769,7 +772,7 @@ resources"). Work one milestone at a time and stop for the owner's OK at the end
 **Git state**
 - M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home`, M5 on `m5-calendar`,
   M6 on `m6-hardening`, M7 on `m7-security-matomo`, M8 on `m8-efficiency` (each branched from the previous one, commits
-  on top). M1–M7 are pushed and approved; M8 is committed locally and awaits review. Unless the owner says they were
+  on top). M1–M8 are pushed and approved. Unless the owner says they were
   merged, branch M9 from the M8 branch (name per R58). Never merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
@@ -1458,7 +1461,8 @@ The README gets a section "Performance and resources" with the exact commands an
    loopback and unreachable from the database network, the forged-header checks of M1/M7 still pass, Matomo's
    documented exceptions (R59) unchanged and no new exception.
 3. Headers unchanged: the captured header sets of section 1 are identical before and after, except `Content-Encoding`,
-   `Vary` (gaining `Accept-Encoding`) and `Content-Length`/`Transfer-Encoding`. The security headers must be present on
+   `Vary` (gaining `Accept-Encoding`), `Content-Length`/`Transfer-Encoding`, and, on compressed responses only, a weak
+   ETag (`W/"..."`) and the missing `Accept-Ranges` (accepted by the owner at M8). The security headers must be present on
    every compressed response and in every nginx `location` (an `add_header` in a location replaces the inherited ones:
    keep the `include` of the security-header files in each location).
 4. Lighthouse not lower than the M7 figures: mobile and desktop 100/100/100 and performance ≥ 95 on all five pages
