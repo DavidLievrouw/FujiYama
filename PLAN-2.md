@@ -705,7 +705,7 @@ from the hanko. `docker stats` (R20): idle cms 165 MiB of 512, jobs 76/192, web 
 requests peaks cms at 168 MiB; a 4000×4000 upload adds about 96 MiB per worker, worst case about 410 MiB with two
 workers: limits unchanged. nginx error pages 413/429/502 in the stack; editor and administrator screens in the
 browser; ruff clean, `makemigrations --check` clean, `pytest` 362 passed and 1 skipped. Not verified: the
-editor usability test (pending, `docs/usability-test.md`); production-only items as before. Pitfalls are recorded in
+editor usability test (run afterwards by the owner and approved; its findings are the M6 review changes below); production-only items as before. Pitfalls are recorded in
 `AGENTS.md` (entries marked M6).
 Changes from the owner's M6 review: the label pills line up with the heading below by their edge; a grey pill (first in
 its row) moves 3px left (owner's own CSS fix). The row of pills moves
@@ -733,9 +733,9 @@ the owner's review**). Three parts, one commit each:
   `crit` only (it carries addresses and request lines). New `cms/core/tests/test_security.py` (authorisation matrix for
   anonymous and editor, uploads, device rules incl. the R42 coverage deferred since M1) and header-injection tests.
   `pytest`: 425 passed, 1 skipped. **Outstanding / accepted:** an editor can open a few report pages by URL (hidden in
-  the menu only; page-level data; low); the admin CSP needs `unsafe-inline` (Wagtail); Trivy lists upstream-unfixed
-  Debian CVEs (cms 23, Matomo 107); production-only checks wait for the first deploy (R53); the editor usability test
-  (`docs/usability-test.md`) has still not been run. Pitfalls are in `AGENTS.md` (entries marked M7).
+  the menu only; page-level data; low); the admin CSP needs `unsafe-inline` (Wagtail; only on `/beheer/`, the public site stays strict);
+  Trivy lists upstream-unfixed Debian CVEs (cms 23, Matomo 107); production-only checks wait for the first deploy
+  (R53). The owner accepted these findings, including the report URLs (hiding them in the menu is enough). Pitfalls are in `AGENTS.md` (entries marked M7).
 
 ### Handover to the next agent (state after M7)
 
@@ -791,8 +791,7 @@ time and stop for the owner's OK at the end (R58).
 **What M8 starts from**
 - M8 (§8, R62): the measured efficiency pass over the finished stack; read R62 and the M8 row first. Matomo, ALTCHA and
   the R60 checklist are in place: every gate must stay green (`pytest`, ruff, Lighthouse, the README security checklist).
-- The editor usability test with `docs/usability-test.md` is still pending (fresh seed first); the agent fixes the
-  problems found and updates the guide and its screenshots. The README "Backup and restore" already names Matomo's
+- The editor usability test was run and approved (M6). The README "Backup and restore" already names Matomo's
   database and volume.
 - The M7 scope below is done and kept for reference.
 
