@@ -339,3 +339,11 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
 - **M7 – security tests:** a sweep over `admin_paths()` must skip `/beheer/logout/` (a GET logs the client out and
   every later request looks anonymous) and `failwhale`. A test `Client(raise_request_exception=False)` returns the 500
   instead of raising. Prove a regression test by `git stash push <file>`, run, `git stash pop`.
+- **M7 – review habits:** do not delete temp files the owner still needs (the local Matomo password file was removed in
+  the cleanup): keep credentials for the review in the reply or a named file and delete them only after approval.
+  Matomo 5 has no console command to reset a password: run a small PHP script in the container (bootstrap
+  `core/bootstrap.php`, `Environment::init()`, `UsersManager::getPasswordHash()` then `password_hash(..., BCRYPT)`
+  through `UsersManager\Model::updateUserFields`), then delete the script. Name a feature in the guide with the word the
+  owner will search for ("Matomo", not only "Statistieken"), and give each optional feature its own section and
+  table-of-contents entry. `curl -I` output wraps long header values (the CSP): filter with `Select-String Strict`
+  before reporting a header as missing, and remember browsers ignore HSTS over plain `http://`.

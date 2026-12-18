@@ -1,6 +1,6 @@
 # Fuji-Yama Karate Wachtebeke – Phase 2: responsive site with a CMS
 
-Status: **M1–M6 built and approved; M7 built, awaiting review** (see the status paragraphs under §8); M8–M9 remain
+Status: **M1–M7 built and approved** (see the status paragraphs under §8); M8–M9 remain
 (M8 is the efficiency and performance pass, R62; go-live is M9). Owner decisions and analyst review are
 complete; the analyst review of M6–M9 (after M5; M8 added later) is recorded in §9b/§9c and the milestone texts. Phase 1 (the
 approved mock-up) is described in [`PLAN.md`](PLAN.md). **§9b holds the accepted decisions: where it differs from an
@@ -719,8 +719,8 @@ screenshots were retaken. `pytest`: 366 passed, 1 skipped. Lessons are in `AGENT
 Note: `seed_content` also removes all
 authenticators, so after the reseed for the usability test every administrator sets up 2FA again at sign-in.
 
-**Status (M7):** M7 implemented on branch `m7-security-matomo` (branched from `m6-hardening`, local commits, **awaiting
-the owner's review**). Three parts, one commit each:
+**Status (M7):** M7 implemented on branch `m7-security-matomo` (branched from `m6-hardening`, pushed), **approved by
+the owner** after the manual review. Three parts, one commit each:
 - **ALTCHA (R61):** invisible proof of work on the contact form, self-hosted widget, server-side challenge and
   verification bound to the signed form nonce, default `ALTCHA_COST` 10000, Dutch no-JavaScript notice. The form cannot
   be sent without JavaScript (the one documented exception).
@@ -735,7 +735,9 @@ the owner's review**). Three parts, one commit each:
   `pytest`: 425 passed, 1 skipped. **Outstanding / accepted:** an editor can open a few report pages by URL (hidden in
   the menu only; page-level data; low); the admin CSP needs `unsafe-inline` (Wagtail; only on `/beheer/`, the public site stays strict);
   Trivy lists upstream-unfixed Debian CVEs (cms 23, Matomo 107); production-only checks wait for the first deploy
-  (R53). The owner accepted these findings, including the report URLs (hiding them in the menu is enough). Pitfalls are in `AGENTS.md` (entries marked M7).
+  (R53). The owner accepted these findings, including the report URLs (hiding them in the menu is enough). From the
+  review: the guide got its own Matomo section (administrators, only while `MATOMO_URL` is set). Pitfalls are in
+  `AGENTS.md` (entries marked M7).
 
 ### Handover to the next agent (state after M7)
 
@@ -745,9 +747,9 @@ time and stop for the owner's OK at the end (R58).
 
 **Git state**
 - M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home`, M5 on `m5-calendar`,
-  M6 on `m6-hardening`, M7 on `m7-security-matomo` (each branched from the previous one, commits on top). M1–M6 are
-  pushed and approved; M7 is local until the owner asks to push. Unless the owner says they were merged, branch M8
-  from the M7 branch (name per R58). Never merge, push to production or deploy; push only when asked.
+  M6 on `m6-hardening`, M7 on `m7-security-matomo` (each branched from the previous one, commits on top). M1–M7 are
+  pushed and approved. Unless the owner says they were merged, branch M8 from the M7 branch (name per R58). Never
+  merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
 
