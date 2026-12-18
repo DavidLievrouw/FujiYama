@@ -282,3 +282,27 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
 - **M6 – operations:** dump with `mariadb-dump --result-file` inside the container and `docker cp` it out (PowerShell
   redirection re-encodes); restore the media tar as root so files keep UID 10001. A freshly added management command
   is "Unknown" in the running container until the stack is rebuilt.
+- **M6 – Wagtail menus and search:** the "Pagina's" sidebar flyout (`ExplorerMenuItem`, a React page tree) links page
+  names to the explore view, an empty grid for leaf pages; replace it in `construct_main_menu` with a plain `MenuItem`
+  to the Home listing (administrators would otherwise land on the root level that says "configure a site"). The sidebar
+  search covers only the Pages, Images and Documents search areas, i.e. titles; snippets (activities, trainers, FAQ)
+  are never searched and no hook removes the built-in areas. The sidebar shows the box only while
+  `admin_search_areas.search_items_for_request` returns something, so `CoreConfig.ready()` makes it return nothing
+  (owner decision: a search that does not search everything misleads editors). Lists keep their own search box.
+- **M6 – Wagtail forms:** the time picker is xdsoft: `AdminTimeInput.get_config()` feeds both the inline script and
+  the telepath adapter, so a subclass adding `"step": 30` (`core/widgets.py`) is registered for every `TimeField`
+  with `register_form_field_override` in `AppConfig.ready()`. Help text sits under the control through CSS on
+  `.w-field-row` (the `.w-field` is a flex column, help `order: 1`); no template override. The inspect view prints
+  `field.value|localize`, so `get_field_display_value` may return a SafeString (`linebreaksbr`) for line breaks.
+- **M6 – guide screenshots:** any change to the sidebar or a screen shown in `cms/static/beheer/handleiding/`
+  means retaking **all** six, not just the one you were thinking of (the sidebar is in every shot). No script is kept:
+  in one call create a temporary editor ("Sam Redacteur", group Redacteur) and a message ("Jan Voorbeeld", received
+  15/12/2026 16:16, status new, notification sent, 1 attempt, notified 16:17) by piping a script over stdin to
+  `docker exec -i fuji-yama-local-cms python manage.py shell` (the container is read-only: `docker cp` into it fails),
+  force-login with `Client().force_login` and pass the session id to Playwright (1200×750); fill the forms through
+  `get_by_role` (a label such as "Titel" also matches panel anchors); hide `.xdsoft_datetimepicker`, blur the focus;
+  afterwards delete the user and message. Environment variables do not survive between PowerShell calls.
+- **M6 – review habits:** the owner reviews one item at a time on the local stack: after each fix run the full suite,
+  rebuild (`docker compose ... up --build -d`), verify as editor and as administrator in Playwright, commit and push.
+  Check a claim before answering "why does X not work": the sidebar search was first described as covering snippets,
+  and it does not. Local mail goes to Mailpit, so "Verstuurd" on a message means delivered to Mailpit.

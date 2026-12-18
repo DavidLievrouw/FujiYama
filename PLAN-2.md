@@ -1,6 +1,6 @@
 # Fuji-Yama Karate Wachtebeke – Phase 2: responsive site with a CMS
 
-Status: **M1–M5 built and approved, M6 built and awaiting the editor usability test** (see the status paragraphs under §8); M7–M9 remain (M8 is the efficiency and
+Status: **M1–M6 built and approved** (see the status paragraphs under §8); M7–M9 remain (M8 is the efficiency and
 performance pass, R62; go-live is M9). Owner decisions and analyst review are
 complete; the analyst review of M6–M9 (after M5; M8 added later) is recorded in §9b/§9c and the milestone texts. Phase 1 (the
 approved mock-up) is described in [`PLAN.md`](PLAN.md). **§9b holds the accepted decisions: where it differs from an
@@ -657,8 +657,8 @@ training" entry already covers it); the label text lines up with the heading bel
 no longer mentions the juniors' Wednesday training. The calendar uses the full container width like the other pages
 (the mock-up's narrow `.prose` column was dropped; the month selector row is capped at 34rem). Pitfalls are recorded in `AGENTS.md` (entries marked M5).
 
-**Status (M6):** M6 implemented on branch `m6-hardening` (branched from `m5-calendar`), **waiting for the editor
-usability test and the owner's OK**. Built:
+**Status (M6):** M6 implemented on branch `m6-hardening` (branched from `m5-calendar`, pushed), **approved by the
+owner** on 18/12/2026 after a manual review of the local stack. Built:
 - **SEO and errors:** `robots.txt` (disallows `/beheer/`, absolute sitemap URL) and `sitemap.xml` (the five live core
   pages with `lastmod`), seeded SEO titles/descriptions from the mock-up with Dutch help texts on the Promote tab;
   static Dutch nginx pages for 413, 429 and 502/503/504 (`docker/errors/`, served from the internal `/_errors/`).
@@ -710,6 +710,12 @@ editor usability test (pending, `docs/usability-test.md`); production-only items
 Changes from the owner's M6 review: the label pills line up with the heading below by their edge; a grey pill (first in
 its row) moves 3px left (owner's own CSS fix). The row of pills moves
 as a whole, so a wrapped second pill lines up too.
+Further changes from the manual review (final round): the dashboard button reads *Periode zonder training toevoegen*;
+the Dutch error pages' button has a little space above it; the message screen keeps the visitor's line breaks; the help
+text of a field sits under the control (so "Eindigt om" lines up with its neighbours); every time picker offers half
+hours (`core/widgets.py`); *Pagina's* in the menu is a plain link to the Home listing (Wagtail's page tree led to an empty
+grid) and the sidebar search is hidden (above). The dashboard search box "Doorzoek alle pagina's…" stays. All guide
+screenshots were retaken. `pytest`: 366 passed, 1 skipped. Lessons are in `AGENTS.md` (entries marked M6).
 Note: `seed_content` also removes all
 authenticators, so after the reseed for the usability test every administrator sets up 2FA again at sign-in.
 
@@ -721,8 +727,7 @@ time and stop for the owner's OK at the end (R58).
 
 **Git state**
 - M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home`, M5 on `m5-calendar`,
-  M6 on `m6-hardening` (each branched from the previous one, commits on top). M1–M5 are pushed and approved; M6 is
-  committed locally and waits for the usability test (below) and the owner's OK. Unless the owner says they were
+  M6 on `m6-hardening` (each branched from the previous one, commits on top). M1–M6 are pushed and approved. Unless the owner says they were
   merged, branch M7 from the M6 branch:
   `git checkout -b m7-security-matomo` (name per R58). Never merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
