@@ -514,7 +514,7 @@ Placement of the later decisions (R50–R60) in the milestones; each milestone f
 - **M9:** first production deployment, staging-indexing note (R52, R53), production creation of the Matomo database,
   host name and first Matomo administrator (R59). **Roles (owner decision after M5):** the agent writes an
   English go-live runbook (built in `docs/go-live-runbook.md`, linked from the README; **deviation from "in the README"**
-  to keep the README readable, owner to confirm) (preflight, backup, database/user creation, `.env`, compose commands,
+  to keep the README readable, confirmed by the owner) (preflight, backup, database/user creation, `.env`, compose commands,
   nginx-proxy-manager changes, Matomo set-up, seeding, rollback, post-deploy checks), with exact commands and no
   secrets. The owner runs every production step; the agent never logs in to the server or runs commands there.
   After the owner reports the deploy done, the agent runs **read-only checks from the development machine** against
@@ -522,7 +522,7 @@ Placement of the later decisions (R50–R60) in the milestones; each milestone f
   and `/beheer/`; response headers and CSP (public and admin), including that `Content-Encoding` appears once and
   `Vary: Accept-Encoding` is present on compressible responses (nginx-proxy-manager sits in front of `web`, R62);
   TLS redirect; Lighthouse (mobile) on the five pages;
-  that the real client IP arrives (R19; **changed in M9, owner to confirm:** the `web` access log deliberately has no
+  that the real client IP arrives (R19; **changed in M9, confirmed by the owner:** the `web` access log deliberately has no
   address or query string (M7 privacy decision), so a marked request cannot be found there; instead the agent makes one
   failed sign-in as `m9-ipcheck@example.invalid` (`postdeploy_check.py --ip-check`) and the owner reads the address
   Axes stored and compares it with the development machine's public address; messages store no IP); and one
@@ -785,8 +785,8 @@ cookies, gzip headers, `robots.txt`, `sitemap.xml`, 404, hidden paths, TLS, Mato
 `--contact-test`) and `scripts/lighthouse.ps1` (five pages, exit code from the targets). Run against the local stack:
 71 checks, only the two expected failures of `DJANGO_DEBUG`; Lighthouse mobile home 97, others 100. No application code
 changed (`pytest`: 456 passed, 1 skipped). The real SMTP path was tested once with the owner's OVH account (mail arrived;
-Mailpit restored afterwards). **Open for the owner to confirm:** (1) R19 check by Axes instead of the access log (above);
-(2) the runbook lives in `docs/`; (3) the assumptions that nginx-proxy-manager may need `client_max_body_size 10m` and
+Mailpit restored afterwards). **Confirmed by the owner:** (1) R19 check by Axes instead of the access log (above);
+(2) the runbook lives in `docs/`. **Still assumptions:** (3) nginx-proxy-manager may need `client_max_body_size 10m` and
 that a private review window (access list) is wanted. **Not verifiable here, done during the deployment:**
 the production MariaDB version and collation, real client IP behind the proxy, gzip once through the proxy, TLS and HSTS
 once, the day-1 `docker stats`. Still not verified: the admin at 390 px (open since M3) and an offline build.
