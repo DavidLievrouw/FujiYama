@@ -5,7 +5,8 @@ docs and commits are English. Product spec: [`PLAN-2.md`](PLAN-2.md). Convention
 The approved phase 1 mock-up is in `mockup/` (tag `phase-1-mockup`).
 
 Status: milestones M1–M8 of PLAN-2 (CMS with pages, training schedule, calendar, contact form, hardening, the editor
-guide, security review and statistics, and the efficiency pass). M9 (go-live preparation) follows.
+guide, security review and statistics, and the efficiency pass). M9 (go-live preparation: runbook, `.env` template and
+read-only check scripts) is built and awaits the owner's review; the deployment itself is the owner's.
 
 ## Layout
 
@@ -13,7 +14,9 @@ guide, security review and statistics, and the efficiency pass). M9 (go-live pre
 | --- | --- |
 | `cms/` | Django/Wagtail project (`fujiyama/`, `core/`, `training/`, `club_calendar/`, `contact/`), `pyproject.toml`, `uv.lock` |
 | `docker/` | nginx configuration template, security headers, web entrypoint, Matomo headers and Apache worker limits |
-| `scripts/` | `measure.py`, the measurement helper of M8 (see "Performance and resources") |
+| `scripts/` | `measure.py` (M8 measurements), `postdeploy_check.py` (read-only checks of a running site) and `lighthouse.ps1` (M9) |
+| `docs/` | `go-live-runbook.md` (production procedure, M9) and `usability-test.md` |
+| `.env.production.example` | template for the production `.env` (copy, fill in, `chmod 600`) |
 | `Dockerfile` | targets `cms` (gunicorn; also runs `jobs`) and `web` (nginx) |
 | `docker-compose.yml` | production (needs `.env`; no published port) |
 | `docker-compose.local.yml` | local development (needs `.env.local`; Mailpit included) |
@@ -162,7 +165,26 @@ npx --yes lighthouse http://localhost:8080/ --chrome-flags="--headless --no-sand
 ```
 
 Targets (mobile): accessibility, best practices and SEO 100, performance at least 95, on all five pages. A run that
-ends with `NO_NAVSTART` is a Lighthouse hiccup: run it again.
+ends with `NO_NAVSTART` is a Lighthouse hiccup: run it again. `scripts\lighthouse.ps1` does all of this for the five
+pages (it retries, prints the scores and exits 1 below target):
+
+```powershell
+.\scripts\lighthouse.ps1 http://localhost:8080 [-Preset mobile|desktop] [-Runs 3]
+```
+
+Read-only post-deployment checks (M9): plain GETs against a running site, stdlib only, no load and no attack probes
+(R60). Local: two expected failures while `DJANGO_DEBUG` is on (the technical 404 page); the https-only checks are
+skipped on `http://`.
+
+```powershell
+cd cms
+uv run python ..\scripts\postdeploy_check.py http://localhost:8080 --matomo-url http://localhost:8081
+uv run python ..\scripts\postdeploy_check.py https://fuji-yama.dalion.eu --matomo-url https://stats.fuji-yama.dalion.eu
+```
+
+Two opt-in checks write something: `--ip-check` makes one failed sign-in as `m9-ipcheck@example.invalid`, after which
+the stored client address is read from Axes (the access log has no addresses, by design) and the row is reset;
+`--contact-test` sends one message named `TEST` that must be deleted afterwards. Commands: runbook, section 9.
 
 Image builds (from the repository root):
 
@@ -366,7 +388,13 @@ container again. Rollback of a CMS version with migrations: stop the stack, rest
 deployment (below), and start the previous image version (`VERSION=<previous> docker compose up -d`).
 
 Production-only checks that are not verifiable locally: real client IP behind nginx-proxy-manager, the production
-MariaDB version and capabilities, and `TRUSTED_PROXY`.
+MariaDB version and capabilities, `TRUSTED_PROXY`, real SMTP, and compression passing through the proxy only once.
+They are part of the runbook (section 9) and of `scripts/postdeploy_check.py`.
+
+**The full, step-by-step procedure (M9) is [`docs/go-live-runbook.md`](docs/go-live-runbook.md):** preflight,
+databases, `.env` (template: [`.env.production.example`](.env.production.example)), build, cutover, proxy settings, Matomo,
+the one-time seed, backups, the read-only checks, content review, rollback and updates. The summary above is only
+the outline.
 
 ### Backup and restore
 

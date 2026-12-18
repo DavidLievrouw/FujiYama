@@ -36,6 +36,7 @@ docker-compose/mariadb/motorsports_db
 .env
 .env.*
 !.env.local.example
+!.env.production.example
 cms/.venv/
 cms/staticfiles/
 cms/media/

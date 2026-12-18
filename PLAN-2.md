@@ -513,7 +513,8 @@ Placement of the later decisions (R50–R60) in the milestones; each milestone f
 - **M8:** efficiency and performance pass (R62): measure, tune, re-measure; no features.
 - **M9:** first production deployment, staging-indexing note (R52, R53), production creation of the Matomo database,
   host name and first Matomo administrator (R59). **Roles (owner decision after M5):** the agent writes an
-  English go-live runbook in the README (preflight, backup, database/user creation, `.env`, compose commands,
+  English go-live runbook (built in `docs/go-live-runbook.md`, linked from the README; **deviation from "in the README"**
+  to keep the README readable, owner to confirm) (preflight, backup, database/user creation, `.env`, compose commands,
   nginx-proxy-manager changes, Matomo set-up, seeding, rollback, post-deploy checks), with exact commands and no
   secrets. The owner runs every production step; the agent never logs in to the server or runs commands there.
   After the owner reports the deploy done, the agent runs **read-only checks from the development machine** against
@@ -521,8 +522,11 @@ Placement of the later decisions (R50–R60) in the milestones; each milestone f
   and `/beheer/`; response headers and CSP (public and admin), including that `Content-Encoding` appears once and
   `Vary: Accept-Encoding` is present on compressible responses (nginx-proxy-manager sits in front of `web`, R62);
   TLS redirect; Lighthouse (mobile) on the five pages;
-  that the real client IP arrives (R19: the agent reports its own public IP and the time of a marked request, the
-  owner compares it with the `web` access log; messages store no IP); and one contact-form test message marked
+  that the real client IP arrives (R19; **changed in M9, owner to confirm:** the `web` access log deliberately has no
+  address or query string (M7 privacy decision), so a marked request cannot be found there; instead the agent makes one
+  failed sign-in as `m9-ipcheck@example.invalid` (`postdeploy_check.py --ip-check`) and the owner reads the address
+  Axes stored and compares it with the development machine's public address; messages store no IP); and one
+  contact-form test message marked
   "TEST", which the owner deletes afterwards. No load tests, scans or attack probes against production (R60 scope).
   The runbook asks the owner to paste `docker stats --no-stream` and `docker ps` (restart counts) once after the
   first day of real traffic, compared with the R62 table in the README; limits are adjusted only on that evidence.
@@ -770,7 +774,28 @@ analysed on the large dataset, which found and fixed an N+1 on "Voor wie?" in th
 13 months 9.1 ms median; clean-checkout build of both targets (no dependency changed; an offline build was not
 tried); `docker history` layers. Details in the README. Still not verified: the admin at 390 px (open since M3).
 
-### Handover to the next agent (state after M8)
+**Status (M9):** M9 prepared on branch `m9-go-live-prep` (branched from `m8-efficiency`). **The agent deploys nothing;
+the production steps are the owner's** (R53). Delivered: `docs/go-live-runbook.md` (preflight, databases and users,
+`.env`, build with a tagged mock-up image, cutover by renaming the old container, nginx-proxy-manager settings including
+the statistics host and optional private review window, Matomo set-up, the one-time seed with
+`ALLOW_DESTRUCTIVE_RESET=yes`, SMTP switch-on, backups, read-only checks, review checklist, day-1 resources, rollback,
+host name move, R52 indexing, R10 domain and mailbox, updates); `.env.production.example` (checked with
+`docker compose config`); `scripts/postdeploy_check.py` (read-only, stdlib: five pages, CSP and headers public and admin,
+cookies, gzip headers, `robots.txt`, `sitemap.xml`, 404, hidden paths, TLS, Matomo, opt-in `--ip-check` and
+`--contact-test`) and `scripts/lighthouse.ps1` (five pages, exit code from the targets). Run against the local stack:
+71 checks, only the two expected failures of `DJANGO_DEBUG`; Lighthouse mobile home 97, others 100. No application code
+changed (`pytest`: 456 passed, 1 skipped). The real SMTP path was tested once with the owner's OVH account (mail arrived;
+Mailpit restored afterwards). **Open for the owner to confirm:** (1) R19 check by Axes instead of the access log (above);
+(2) the runbook lives in `docs/`; (3) the assumptions that nginx-proxy-manager may need `client_max_body_size 10m` and
+that a private review window (access list) is wanted. **Not verifiable here, done during the deployment:**
+the production MariaDB version and collation, real client IP behind the proxy, gzip once through the proxy, TLS and HSTS
+once, the day-1 `docker stats`. Still not verified: the admin at 390 px (open since M3) and an offline build.
+
+### Handover to the next agent (state after M9)
+
+M9 is the last milestone. What remains is the owner's: run the runbook, then tell the agent to run the read-only checks
+(runbook section 9) and report; record the results, the day-1 resources and the final approval here. Never deploy,
+merge or log in to the server. The material below is unchanged from M8 and still describes the code.
 
 Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M8 entry before debugging), this plan
 (§8 milestones, R58 workflow, §9b, §9c), `README.md` (commands, backup/restore, break-glass, "Performance and
@@ -778,9 +803,9 @@ resources"). Work one milestone at a time and stop for the owner's OK at the end
 
 **Git state**
 - M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home`, M5 on `m5-calendar`,
-  M6 on `m6-hardening`, M7 on `m7-security-matomo`, M8 on `m8-efficiency` (each branched from the previous one, commits
-  on top). M1–M8 are pushed and approved. Unless the owner says they were
-  merged, branch M9 from the M8 branch (name per R58). Never merge, push to production or deploy; push only when asked.
+  M6 on `m6-hardening`, M7 on `m7-security-matomo`, M8 on `m8-efficiency`, M9 on `m9-go-live-prep` (each branched from the
+  previous one, commits on top). M1–M8 are pushed and approved. No merge to a main branch has happened: the owner
+  chooses the `<release-ref>` to deploy (runbook section 3). Never merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
 

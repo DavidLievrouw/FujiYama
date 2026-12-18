@@ -1,0 +1,387 @@
+# Go-live runbook (M9)
+
+First production deployment of the CMS and cutover from the phase 1 mock-up (PLAN-2.md, R53). English, with exact
+commands. **The owner runs every production step.** The agent never logs in to the server, never runs a command there
+and never sees a secret; it writes this runbook and runs the read-only checks of section 9 from the development machine
+once you say the deployment is done.
+
+Placeholders are written as `<like-this>`. Nothing in this file is secret. Never paste a password, key or the
+contents of `.env` into a chat, an issue or a commit.
+
+## 0. What goes live, and the order
+
+| Step | What | Section |
+| --- | --- | --- |
+| 1 | Preflight checklist (nothing changes yet) | 1 |
+| 2 | Database and user for the site and for Matomo | 2 |
+| 3 | Code, `.env`, images | 3 |
+| 4 | Cutover: the mock-up container makes way, the stack starts | 4 |
+| 5 | nginx-proxy-manager: forward to the new stack, add the statistics host | 5 |
+| 6 | Matomo first-time set-up | 6 |
+| 7 | Content, accounts, e-mail (seed once, then never again) | 7 |
+| 8 | Backups | 8 |
+| 9 | Read-only checks by the agent, client IP check, TEST message | 9 |
+| 10 | Content review and approval by the owner | 10 |
+| 11 | After the first day: resources | 11 |
+| 12 | Rollback | 12 |
+| 13 | Later: host name move, indexing, domain and mailbox (R10), updates | 13 |
+
+Plan the work for a quiet moment: from step 4 until step 5 is finished the site is down (a few minutes), and the
+content is not ready until step 7. Optional but recommended: put an access list on the proxy host (section 5.3) for
+the review window, so visitors only see the finished site.
+
+## 1. Preflight (read-only)
+
+Tick every line before you start.
+
+- [ ] SSH access to the server with a user that may run `docker`; the repository can be cloned there.
+- [ ] `docker --version` and `docker compose version` work; at least 5 GB free (`df -h /var/lib/docker`).
+- [ ] The shared MariaDB container is running (name: `<mariadb>`), is MariaDB 10.5 or newer and is reachable from the
+      network `motorsports_net` (`docker exec <mariadb> mariadb --version`). Note its container name for `DB_HOST`.
+- [ ] You can sign in to MariaDB as an administrator (the password comes from your own secret store).
+- [ ] The nginx-proxy-manager container name and the Docker network it shares with the mock-up. Defaults used here:
+      network `proxy`, database network `motorsports_net`. If they are named differently, set `PROXY_NETWORK` and
+      `DB_NETWORK` in `.env`.
+- [ ] DNS: `fuji-yama.dalion.eu` already points at the server (the mock-up is live there). **Create the record for
+      `stats.fuji-yama.dalion.eu`** (same target) now; the certificate in section 5 needs it.
+- [ ] The current mock-up container is named `fuji-yama-web` (`docker ps --filter name=fuji-yama-web`) and you know
+      where its compose file lives.
+- [ ] Mail: the SMTP account for the club address exists (host, port, login, sender address). The OVH settings used and
+      tested locally are `ssl0.ovh.net`, port 465, SSL/TLS, sender and login `info@dalion.eu`.
+- [ ] You decided the address of the first administrator (a personal address), and a second person who becomes the
+      second administrator (keep at least two, see "Break-glass" in the README).
+- [ ] A release reference to deploy: the approved commit or tag (`<release-ref>`). The agent never merges or tags for
+      you; decide how the milestone branches reach the branch you deploy from.
+- [ ] **Backups cover the new data** (section 8). Do this before step 4, not after.
+- [ ] Domain check from R10 (section 13.3) is at least started: it does not block the deployment, but you must know
+      where `fuji-yama-karate.be` and the `info@` mailbox live before JouwWeb is cancelled.
+
+## 2. Databases and users (once)
+
+Run in the MariaDB client as the MariaDB administrator. Choose two different strong passwords and keep them in your
+password manager. The collations matter: `utf8mb4_unicode_ci` for the site (the container refuses to start otherwise),
+`utf8mb4_general_ci` for Matomo.
+
+```sql
+CREATE DATABASE fujiyama CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'fujiyama'@'%' IDENTIFIED BY '<site-db-password>';
+GRANT ALL PRIVILEGES ON fujiyama.* TO 'fujiyama'@'%';
+
+CREATE DATABASE matomo CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE USER 'matomo'@'%' IDENTIFIED BY '<matomo-db-password>';
+GRANT ALL PRIVILEGES ON matomo.* TO 'matomo'@'%';
+```
+
+Check: `SELECT SCHEMA_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME IN ('fujiyama','matomo');`
+Do not widen the grants and do not reuse a password.
+
+## 3. Code, `.env`, images
+
+```bash
+git clone https://github.com/DavidLievrouw/FujiYama.git fuji-yama-cms     # or fetch in an existing clone
+cd fuji-yama-cms
+git checkout <release-ref>
+cp .env.production.example .env
+chmod 600 .env
+```
+
+Edit `.env` (every variable is explained in `.env.production.example`). The values that need a decision:
+
+- `TRUSTED_PROXY`: one name or address of the nginx-proxy-manager container on the `proxy` network.
+  `docker inspect <npm-container> --format '{{json .NetworkSettings.Networks}}'` shows its name and address there.
+  Without it the real visitor address is not known (login lockout, rate limits).
+- `DB_HOST`: the MariaDB container name from section 1. `FUJIYAMA_DB_PASSWORD`, `MATOMO_DB_PASSWORD`: section 2.
+- `DJANGO_SECRET_KEY` and `ALTCHA_HMAC_KEY`: two different long random strings (at least 32 characters for the second).
+- `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`: the first administrator. The password is only used once and must
+  pass the password rules; you change it at the first sign-in.
+- `SMTP_*`: leave commented out for now. You switch e-mail on in section 7.4, after the content is in.
+- `SITE_URL`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `MATOMO_URL`: the defaults are the pre-go-live host names.
+
+Validate before building (prints nothing when `.env` is complete):
+
+```bash
+docker compose config --quiet
+```
+
+Build fresh images, so the operating system security fixes of the pinned base images are included, and keep the
+mock-up image for the rollback:
+
+```bash
+docker tag fuji-yama-web:latest fuji-yama-web:mockup        # skip if the image of the mock-up has another name
+docker compose build --pull --no-cache
+```
+
+The new `web` image is also called `fuji-yama-web:latest`; the tag above keeps the old one reachable.
+
+## 4. Cutover (the site is down from here until section 5.1 is done)
+
+The new `web` service uses the same container name as the mock-up. Move the old container out of the way instead of
+deleting it, so the rollback is one command:
+
+```bash
+docker stop fuji-yama-web
+docker rename fuji-yama-web fuji-yama-web-mockup
+docker compose up -d
+```
+
+Do **not** use `--remove-orphans` (it would delete the renamed mock-up container).
+
+Wait until everything is healthy (about two minutes; the first start migrates the database and creates the base
+content and the first administrator):
+
+```bash
+docker compose ps
+docker logs --tail 40 fuji-yama-cms
+docker logs --tail 20 fuji-yama-web
+```
+
+Expected: `fuji-yama-cms`, `fuji-yama-web`, `fuji-yama-jobs` and `fuji-yama-matomo` healthy, `fuji-yama-matomo-archiver`
+up, no restarts. If `cms` stops with an English reason (database version, charset, collation, privileges, media
+permissions), nothing was migrated: fix the cause named in the message, then `docker compose up -d` again. If `web`
+refuses to start, the message names `TRUSTED_PROXY` or `MATOMO_URL`.
+
+The `web` container publishes no port. Its own check must print `ok`:
+
+```bash
+docker exec fuji-yama-web wget -qO- http://127.0.0.1/_web_ok
+```
+
+## 5. nginx-proxy-manager
+
+### 5.1 The site (`fuji-yama.dalion.eu`)
+
+The existing proxy host already forwards to `fuji-yama-web:80`, the name the new stack took over, so nothing has to
+change. Check these settings in the proxy host:
+
+- Forward scheme `http`, host `fuji-yama-web`, port `80`.
+- SSL: certificate valid, **Force SSL** on, **HTTP/2** on.
+- **HSTS off** here. The site already sends `Strict-Transport-Security`; a second header would appear twice (the check
+  of section 9 reports it).
+- **Cache Assets** off, **Block Common Exploits** off, **Websockets** off. No custom Nginx configuration, with one
+  exception: if uploading a 5 MB photo in the admin (section 7.2) is rejected with *413 Request Entity Too Large*
+  from the proxy, add `client_max_body_size 10m;` under *Advanced*. The site itself accepts 8 MB uploads.
+
+Open `https://fuji-yama.dalion.eu/`: the CMS answers (empty base content until section 7).
+
+### 5.2 Statistics (`stats.fuji-yama.dalion.eu`)
+
+Add a proxy host: domain `stats.fuji-yama.dalion.eu`, scheme `http`, forward host `fuji-yama-matomo`, port `80`. SSL:
+request a new Let's Encrypt certificate, **Force SSL** on, **HTTP/2** on, **HSTS off** (Matomo sends its own). Same
+exclusions as in 5.1 (no cache, no exploit blocking, no websockets, no custom configuration).
+
+**Access list:** until the Matomo installation wizard is finished (section 6), assign an *Access List* that only allows
+your own public IP address. The wizard is public until the first super user exists.
+
+### 5.3 Optional private review window
+
+To keep visitors from seeing unfinished content, give the **site** proxy host the same kind of access list (your own IP,
+and the editors' if they help) until you approve in section 10. Remove it at go-live. The agent's read-only checks
+cannot run through an access list that excludes the development machine: add that address for the check, or remove the
+list first.
+
+## 6. Matomo first-time set-up
+
+Follow "First-time setup" in the README (section "Visit statistics (Matomo, R59)"), with these production values:
+
+- Wizard at `https://stats.fuji-yama.dalion.eu`. The database fields are prefilled from the environment.
+- Site URL `https://fuji-yama.dalion.eu`, time zone Europe/Brussels, currency EUR. It must become site **1**
+  (`MATOMO_SITE_ID=1`). At the host name move (section 13.1) add the new URL to the same site.
+- Container name in the commands: `fuji-yama-matomo`.
+- Step 3 of that list includes the production-only settings (`force_ssl`, `assume_secure_protocol`, the proxy headers
+  and `proxy_ips` = the `TRUSTED_PROXY` address): do not skip them.
+- Step 4 includes requiring two-factor authentication for all Matomo users.
+
+Afterwards remove the access list of 5.2 from the statistics host (the login is protected by Matomo's own password and
+two-factor), and check that `https://stats.fuji-yama.dalion.eu/index.php?module=Installation` no longer shows the
+wizard.
+
+## 7. Content, accounts and e-mail
+
+### 7.1 Load the initial content (once)
+
+This is the **only** time the full reset is meant to run in production. It erases all site data (there is none worth
+keeping yet), fills in the club facts, page texts, trainers, FAQ, images, baseline training hours (starting on the day
+you run it), the Christmas break and the real calendar activities, and recreates the first administrator from `.env`.
+It never touches Matomo.
+
+```bash
+docker exec -e ALLOW_DESTRUCTIVE_RESET=yes fuji-yama-cms python manage.py seed_content --confirm-reset=fujiyama
+```
+
+The command prints `Reset complete`. **Never run it again after this point**: it would delete all accounts, messages
+and uploaded media (see the README "Backup and restore" for any later restore).
+
+### 7.2 First sign-in
+
+1. Open `https://fuji-yama.dalion.eu/beheer/` and sign in with `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`.
+2. Choose a new password when asked, then set up two-factor authentication (required for administrators).
+3. Remove the `INITIAL_ADMIN_PASSWORD` line from `.env` and run `docker compose up -d` (recreates `cms` and `jobs`; the
+   data stays).
+4. Upload a photo of about 5 MB in the admin (a trainer photo, then undo) to prove the proxy accepts uploads.
+5. Create the second administrator (*Instellingen > Gebruikers*, role administrator) and let that person set up
+   two-factor. Create the editor accounts (two-factor optional for editors).
+
+### 7.3 Club information
+
+*Instellingen > Contactgegevens*: check the club address, e-mail address and phone numbers. The e-mail address there is
+both shown on the contact page and the recipient of contact notifications. Check the training hours, trainers and the
+Christmas break.
+
+### 7.4 Switch e-mail on
+
+Uncomment and fill the `SMTP_*` lines in `.env` (OVH example, as tested locally):
+
+```bash
+SMTP_HOST=ssl0.ovh.net
+SMTP_PORT=465
+SMTP_USER=info@dalion.eu
+SMTP_PASSWORD=<from-your-secret-store>
+SMTP_FROM_EMAIL=info@dalion.eu
+SMTP_USE_SSL=true
+SMTP_USE_TLS=false
+```
+
+Then `docker compose up -d` (recreates `cms` and `jobs`; the data stays). The sender must be the authenticated mailbox,
+or OVH refuses the mail. Section 9 sends a TEST message; it must arrive at the address of 7.3.
+
+## 8. Backups (before step 4, and kept up)
+
+The host backup script is yours (PLAN-2.md, R7). It must contain, in one consistent run:
+
+- the database `fujiyama` and the database `matomo` (`mariadb-dump --single-transaction`);
+- the volumes `fuji-yama_media` and `fuji-yama_matomo_config`.
+
+The exact commands and the restore procedure are in the README ("Backup and restore"), tested locally. After the script
+is extended, **make one backup and restore it on a scratch database** before go-live. Also run a backup before every
+update with migrations (section 13.4).
+
+## 9. Read-only checks by the agent (after you report the deployment done)
+
+Tell the agent that sections 4 to 7 are done and give the host name (and whether the statistics are on). From the
+development machine, in `cms/`, the agent runs:
+
+```powershell
+uv run python ..\scripts\postdeploy_check.py https://fuji-yama.dalion.eu --matomo-url https://stats.fuji-yama.dalion.eu
+..\scripts\lighthouse.ps1 https://fuji-yama.dalion.eu -Runs 3
+```
+
+The first script is plain GETs: the five pages, `robots.txt`, `sitemap.xml`, the 404 page, `/beheer/`, headers and CSP
+(public and admin), compression headers, certificate and HTTP-to-HTTPS redirect, cookies, and the statistics host.
+Lighthouse runs on mobile; the targets are accessibility, best practices and SEO 100 and performance 95 or higher. No
+load, no scans, no attack probes against production (R60).
+
+Two opt-in checks write something, so the agent asks before running them:
+
+**Client IP (R19).** The access log deliberately has no addresses, so the check uses the one place that stores one.
+`--ip-check` makes one failed sign-in for the made-up address `m9-ipcheck@example.invalid`. Afterwards you read the stored
+address and compare it with the public address of the development machine (search "what is my IP" in its browser):
+
+```bash
+docker exec fuji-yama-cms python manage.py shell -c "from axes.models import AccessAttempt as A; [print(a.attempt_time, a.ip_address) for a in A.objects.filter(username='m9-ipcheck@example.invalid')]"
+docker exec fuji-yama-cms python manage.py axes_reset_username m9-ipcheck@example.invalid   # clean up
+```
+
+A public address that equals the machine's: `TRUSTED_PROXY` works. A private address (`10.x`, `172.16-31.x`,
+`192.168.x`) is the proxy's own: fix `TRUSTED_PROXY`, `docker compose up -d`, and repeat.
+
+**Contact form.** `--contact-test` sends one message named `TEST`. It must appear under *Berichten* and, with e-mail
+on, in the club mailbox within about a minute. Delete the message afterwards (open it, *Verwijderen*).
+
+If a check fails, the agent reports it and does not change anything on the server.
+
+## 10. Content review and approval (owner)
+
+Sign in as administrator and look at every page on a phone and a computer. At minimum:
+
+- [ ] Home: hero, hours block, cards, trainers; the "Nu training" and next-training lines make sense.
+- [ ] Training: weekly hours per group, location, the Christmas break and its restart date, the proefles text.
+- [ ] Kalender: only real activities, dates and times correct, past and future months, "Toon meer".
+- [ ] Over ons: history text, trainers (names, roles, photos), club facts.
+- [ ] Contact: address, phone numbers, e-mail, map link, privacy sentence, the form (send one yourself).
+- [ ] FAQ answers, every text spelled correctly in Dutch, no leftover mock-up wording.
+- [ ] Photos: alt texts are meaningful, nothing shows people who did not agree.
+- [ ] Browser tab titles and the search description of each page (*Pagina-instellingen > SEO*), the share image.
+- [ ] Editors can sign in, see the quick-start panel and the *Handleiding*.
+- [ ] A test message arrived by e-mail.
+
+When everything is right: remove the access list of 5.3 (if you used it), and approve. The agent records the result and
+the handover (PLAN-2.md).
+
+## 11. After the first day of real traffic
+
+Paste the output of these two commands (no secrets in them) so the agent can compare them with the figures in the
+README ("Performance and resources", table "Limits"):
+
+```bash
+docker stats --no-stream
+docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.RunningFor}}'
+for c in fuji-yama-cms fuji-yama-web fuji-yama-jobs fuji-yama-matomo fuji-yama-matomo-archiver; do
+  echo "$c $(docker exec $c cat /sys/fs/cgroup/memory.peak 2>/dev/null)"; done
+docker inspect --format '{{.Name}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' $(docker ps -q)
+```
+
+Limits are changed only on that evidence (Matomo 512m and the archiver 256m are the ones the measurements would
+lower). Also check: `docker logs --tail 5 fuji-yama-web` shows no errors, container logs rotate (10 MB x 3), and the
+compressed responses reach a browser once-encoded (the section 9 script checks `Content-Encoding` through the proxy).
+
+## 12. Rollback
+
+**Back to the mock-up** (the CMS cannot be repaired quickly; data written since go-live is kept in the database, not in
+the mock-up):
+
+```bash
+docker compose down            # removes the containers of the CMS stack; volumes and databases stay
+docker rename fuji-yama-web-mockup fuji-yama-web
+docker start fuji-yama-web
+```
+
+The proxy host keeps pointing at `fuji-yama-web`, so the mock-up answers again within seconds. If the container was
+removed, rebuild it from the tag: `git checkout phase-1-mockup && docker build -t fuji-yama-web:latest . && docker compose up -d`
+(or start the image `fuji-yama-web:mockup` you tagged in section 3). Switch the stats host off in the proxy.
+
+**A bad update of the CMS** (after go-live): stop the stack, restore the backup taken before the update (README
+"Backup and restore": database and media from the same moment), and start the previous image: `VERSION=<previous-tag> docker compose up -d`.
+That is why every update starts with a backup and a version tag (section 13.4).
+
+## 13. Later
+
+### 13.1 Host name move to `www.fuji-yama-karate.be` (out of scope here; the checklist)
+
+DNS and the new proxy host are yours. In the code nothing changes except `.env`: `SITE_URL`, `ALLOWED_HOSTS`,
+`CSRF_TRUSTED_ORIGINS` (and `MATOMO_URL` if the statistics host moves too; it then needs a new certificate and an extra URL
+in the Matomo site), followed by `docker compose up -d`. Canonical URLs, `og:` tags, the sitemap and `robots.txt` follow
+`SITE_URL`. Decide what happens to the old host name (a redirect from `fuji-yama.dalion.eu` in nginx-proxy-manager).
+
+### 13.2 Indexing (R52)
+
+The site is always indexable, also on `fuji-yama.dalion.eu`. Expect the staging host to have been indexed before the
+move: handle it in Google Search Console (remove the old host or redirect it permanently), and submit the new
+`sitemap.xml` there. Nothing in the code switches indexing on or off.
+
+### 13.3 Domain and mailbox (R10)
+
+Before JouwWeb is cancelled: find out where `fuji-yama-karate.be` is registered (a WHOIS lookup on dnsbelgium.be names the
+registrar), where its DNS is managed, and where the `info@` mailbox lives (the JouwWeb Pro plan includes one mailbox;
+`www` currently has a CNAME to `website-rendering.jouwweb.nl`). Cancelling JouwWeb must not remove the domain or the
+mailbox. Also set up SPF, DKIM and DMARC for the sender domain of the contact notifications: `dalion.eu` already has SPF
+(`include:mx.ovh.com`) and a strict DMARC policy; add DKIM in the OVH panel if offered, and do the same for the club domain
+once mail is sent from it.
+
+### 13.4 Updating the site
+
+```bash
+# 1. back up (section 8)  2. then:
+git fetch && git checkout <new-release-ref>
+docker tag fuji-yama-cms:latest fuji-yama-cms:<previous-tag>; docker tag fuji-yama-web:latest fuji-yama-web:<previous-tag>
+docker compose build --pull
+docker compose up -d
+```
+
+Migrations run at start-up of `cms` (under a database lock, never at build). After bumping the Matomo image tag follow
+the README ("Visit statistics") to renew its code volume and run `core:update`. Never run `seed_content` on a live site.
+
+## 14. Stop and ask
+
+Stop and tell the agent (do not improvise on the server) when: `cms` refuses to start with a message you do not
+understand, the stored client address is private after fixing `TRUSTED_PROXY`, a check of section 9 fails twice, a
+migration reports an error, or anything asks you to run the reset again.

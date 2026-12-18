@@ -386,3 +386,22 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
 - **M8 – Matomo:** Apache prefork defaults let a burst of tracking hits grow the container to ten workers (218 MiB);
   a version-controlled `docker/matomo-mpm.conf` (6 workers) cut that by 56% with the same latency. The benchmark adds
   visits to the local Matomo database; the `seed_content` reset does not remove them.
+- **M9 – roles:** the agent never deploys or logs in to the server. Its deliverables are `docs/go-live-runbook.md`,
+  `.env.production.example`, `scripts/postdeploy_check.py` (read-only GETs, stdlib) and `scripts/lighthouse.ps1`; run the
+  checks against the local stack first (expected: 2 failures while `DJANGO_DEBUG` is on, https-only checks skipped).
+  Anything that writes (`--ip-check`, `--contact-test`) is opt-in, announced to the owner, and cleaned up afterwards
+  (`axes_reset_username m9-ipcheck@example.invalid`; delete the TEST message).
+- **M9 – client IP:** the nginx access log has no address or query string (M7), so "compare with the access log" cannot
+  work. The one stored address is the Axes `AccessAttempt.ip_address`: one failed sign-in, read it, compare with the
+  machine's public address. A private address means `TRUSTED_PROXY` is wrong.
+- **M9 – cutover traps:** the new `web` image is also `fuji-yama-web:latest`, the mock-up's name: tag the old image
+  first. Rename the old container instead of removing it, never use `--remove-orphans`, and run `docker compose down`
+  before renaming the mock-up back (name clash). nginx-proxy-manager's own HSTS must stay off (the site sends it; the
+  check reports a duplicate), and it must not compress or cache.
+- **M9 – seed in production:** the reset also needs `ALLOW_DESTRUCTIVE_RESET=yes` for that one command and the
+  `INITIAL_ADMIN_PASSWORD` still in `.env`; remove that line after the first sign-in and recreate the stack.
+- **M9 – process:** I once wrote a file with PowerShell `WriteAllText` instead of the edit tool. The repository
+  normalises to LF (`.gitattributes`), so it is harmless here, but use the edit/create tools anyway and check
+  `git diff --stat` for whole-file rewrites after any script-driven edit.
+- **M9 – still unverified:** the 390 px admin check (open since M3) and an offline build were never done;
+  list them as unverified instead of implying coverage.
