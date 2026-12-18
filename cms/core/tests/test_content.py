@@ -6,6 +6,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from PIL import Image as PillowImage
+from wagtail.contrib.redirects.models import Redirect
 from wagtail.images.forms import get_image_form
 from wagtail.images.models import Image
 from wagtail.models import Page
@@ -74,6 +75,17 @@ class TestStartup:
         bootstrap.ensure_base_content()
         assert HomePage.objects.get().hero_intro == "Aangepast door een redacteur"
         assert ClubInformation.objects.get().email == "nieuw@example.test"
+
+    def test_old_karate_address_redirects_permanently_to_over_ons(self, client, home):
+        response = client.get("/karate")
+        assert response.status_code == 301
+        assert response["Location"].endswith("/over-ons/")
+        assert client.get("/karate/").status_code == 301
+
+    def test_startup_does_not_restore_a_deleted_karate_redirect(self, home):
+        Redirect.objects.all().delete()
+        bootstrap.ensure_base_content()
+        assert not Redirect.objects.exists()
 
     def test_footer_lists_phones_from_the_settings(self, client, home):
         body = client.get("/").content.decode()

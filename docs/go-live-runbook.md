@@ -420,12 +420,13 @@ long as the old addresses keep working. Checked on the live old site (18/12/2026
       is cancelled.
 - [ ] **Lower the DNS TTL** of the `www` and bare-domain records to 300 seconds a day before the switch, so a mistake is
       undone quickly. Leave the MX, SPF, DKIM and DMARC records alone (13.3).
-- [ ] **Decide `/karate`.** The old site has a page `/karate` (history of karate and the belt colours) that the new site
-      does not have. Its history text now lives on *Over ons* (R9 chose no legacy redirects; this is the one case where I
-      recommend an exception). Without a redirect `/karate` becomes a 404 and the page drops out of the search results.
-      With one: as administrator open *Instellingen > Doorverwijzingen*, add one with *Verwijs door vanaf* `/karate`,
-      *Stuur door naar een pagina* = *Over ons*, and *Permanent* on. No code change. (If you decide against it, nothing needs
-      doing.) The belt colours of the old page are not on the new site.
+- [ ] **Add the `/karate` redirect** (owner decision 18/12/2026: an exception to R9, to avoid a 404). The old site has a page
+      `/karate` (history of karate and the belt colours) that the new site does not have; its history text lives on *Over
+      ons*. A new or reset database gets the redirect from the seed; **the live database does not** (startup never changes
+      existing data), so add it by hand: as administrator open *Instellingen > Doorverwijzingen*, add one with *Verwijs door
+      vanaf* `/karate`, *Stuur door naar een pagina* = *Over ons*, and *Permanent* on. Check
+      `curl -I https://www.fuji-yama-karate.be/karate` after the switch: 301 to `/over-ons/`. The belt colours of the old
+      page are not on the new site. Keep it for at least a year.
 - [ ] **Certificate** for `www.fuji-yama-karate.be` **and** `fuji-yama-karate.be` in nginx-proxy-manager (Let's Encrypt).
 
 **At the switch** (in this order, a short outage is acceptable)

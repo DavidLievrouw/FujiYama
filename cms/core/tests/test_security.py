@@ -124,6 +124,7 @@ class TestEditor:
         client = verify(Client(), editor_user)
         users = get_user_model().objects.count()
         groups = Group.objects.count()
+        redirects = Redirect.objects.count()
         client.post(
             "/beheer/users/new/",
             {
@@ -140,7 +141,7 @@ class TestEditor:
         client.post("/beheer/redirects/add/", {"old_path": "/x", "redirect_link": "https://evil.example"})
         assert get_user_model().objects.count() == users
         assert Group.objects.count() == groups
-        assert not Redirect.objects.exists()
+        assert Redirect.objects.count() == redirects
 
     def test_editor_cannot_promote_themselves_through_the_account_page(self, db, home, editor_user):
         client = verify(Client(), editor_user)

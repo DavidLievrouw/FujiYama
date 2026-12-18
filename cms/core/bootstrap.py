@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from wagtail.contrib.redirects.models import Redirect
 from wagtail.coreutils import get_supported_content_language_variant
 from wagtail.models import Collection, GroupCollectionPermission, GroupPagePermission, Locale, Page, Site
 
@@ -38,6 +39,7 @@ EDITOR_MODEL_PERMISSIONS = {
 EDITOR_IMAGE_PERMISSIONS = ("add_image", "change_image", "delete_image", "choose_image")
 EDITOR_PAGE_PERMISSIONS = ("change_page", "publish_page")  # never add, delete or move: the five pages are fixed (R22)
 ROOT_PAGE_TITLE = "Alle pagina's"
+LEGACY_KARATE_PATH = "/karate"
 
 
 def ensure_wagtail_roots() -> Page:
@@ -107,6 +109,14 @@ def ensure_core_pages(home: HomePage) -> dict[str, Page]:
             page = _create_page(home, model, data, **extra)
             created.add(key)
         pages[key] = page
+
+    if "over-ons" in created:
+        # The old JouwWeb site had /karate (history and belts); its history text lives on Over ons now (R9).
+        Redirect.objects.get_or_create(
+            old_path=Redirect.normalise_path(LEGACY_KARATE_PATH),
+            site=None,
+            defaults={"is_permanent": True, "redirect_page": pages["over-ons"]},
+        )
 
     # The two hero buttons default to the pages they were designed for, only when those pages are new.
     changed = False
