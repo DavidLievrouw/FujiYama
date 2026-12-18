@@ -403,5 +403,10 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
 - **M9 – process:** I once wrote a file with PowerShell `WriteAllText` instead of the edit tool. The repository
   normalises to LF (`.gitattributes`), so it is harmless here, but use the edit/create tools anyway and check
   `git diff --stat` for whole-file rewrites after any script-driven edit.
+- **M9 – Portainer:** a web-editor stack has no build context and no repository files, so bind mounts of repo files do
+  not work (bake config into the image) and `docker-compose.portainer.yml` carries no `build:`. Keep it identical to
+  `docker-compose.yml` otherwise (compare `docker compose ... config` of both). Stack variables behave like `.env`: no
+  quotes, no `$` in values. `container_name`, fixed volume and network names make the stack name irrelevant, but keep it
+  `fuji-yama`. Every `docker exec` of the runbook becomes a Portainer container console.
 - **M9 – still unverified:** the 390 px admin check (open since M3) and an offline build were never done;
   list them as unverified instead of implying coverage.

@@ -784,7 +784,10 @@ host name move, R52 indexing, R10 domain and mailbox, updates); `.env.production
 cookies, gzip headers, `robots.txt`, `sitemap.xml`, 404, hidden paths, TLS, Matomo, opt-in `--ip-check` and
 `--contact-test`) and `scripts/lighthouse.ps1` (five pages, exit code from the targets). Run against the local stack:
 71 checks, only the two expected failures of `DJANGO_DEBUG`; Lighthouse mobile home 97, others 100. No application code
-changed (`pytest`: 456 passed, 1 skipped). The real SMTP path was tested once with the owner's OVH account (mail arrived;
+changed (`pytest`: 456 passed, 1 skipped). **Added after the first review:** the owner runs the stack from Portainer, so
+`docker-compose.portainer.yml` (images only, variables entered in the stack) and runbook section 3.1 were added, and the two
+Matomo config files are now copied into the image instead of bind-mounted (the Matomo image must be rebuilt and
+re-imported). The real SMTP path was tested once with the owner's OVH account (mail arrived;
 Mailpit restored afterwards). **Confirmed by the owner:** (1) R19 check by Axes instead of the access log (above);
 (2) the runbook lives in `docs/`. **Still assumptions:** (3) nginx-proxy-manager may need `client_max_body_size 10m` and
 that a private review window (access list) is wanted. **Not verifiable here, done during the deployment:**

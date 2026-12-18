@@ -6,7 +6,7 @@ and never sees a secret; it writes this runbook and runs the read-only checks of
 once you say the deployment is done.
 
 Placeholders are written as `<like-this>`. Nothing in this file is secret. Never paste a password, key or the
-contents of `.env` into a chat, an issue or a commit.
+contents of `.env` into a chat, an issue or a commit. If the stack is managed in Portainer, read section 3.1 first.
 
 ## 0. What goes live, and the order
 
@@ -40,7 +40,7 @@ Tick every line before you start.
       network `motorsports_net` (`docker exec <mariadb> mariadb --version`). Note its container name for `DB_HOST`.
 - [ ] You can sign in to MariaDB as an administrator (the password comes from your own secret store).
 - [ ] The nginx-proxy-manager container name and the Docker network it shares with the mock-up. Defaults used here:
-      network `proxy`, database network `motorsports_net`. If they are named differently, set `PROXY_NETWORK` and
+      network `motorsports_net`, database network `motorsports_net`. If they are named differently, set `PROXY_NETWORK` and
       `DB_NETWORK` in `.env`.
 - [ ] DNS: `fuji-yama.dalion.eu` already points at the server (the mock-up is live there). **Create the record for
       `stats.fuji-yama.dalion.eu`** (same target) now; the certificate in section 5 needs it.
@@ -87,7 +87,7 @@ chmod 600 .env
 
 Edit `.env` (every variable is explained in `.env.production.example`). The values that need a decision:
 
-- `TRUSTED_PROXY`: one name or address of the nginx-proxy-manager container on the `proxy` network.
+- `TRUSTED_PROXY`: one name or address of the nginx-proxy-manager container on the `motorsports_net` network (default).
   `docker inspect <npm-container> --format '{{json .NetworkSettings.Networks}}'` shows its name and address there.
   Without it the real visitor address is not known (login lockout, rate limits).
 - `DB_HOST`: the MariaDB container name from section 1. `FUJIYAMA_DB_PASSWORD`, `MATOMO_DB_PASSWORD`: section 2.
@@ -112,6 +112,41 @@ docker compose build --pull --no-cache
 ```
 
 The new `web` image is also called `fuji-yama-web:latest`; the tag above keeps the old one reachable.
+
+### 3.1 Variant: Portainer stack (instead of the `.env` file and `docker compose`)
+
+Use this when the images are already on the host (built here, saved with `docker save`, loaded in Portainer) and the
+stack is managed in Portainer. Nothing is built on the server and no `.env` file exists there: the variables live in
+the stack. Sections 3 and 4 then change as follows; everything else (databases, proxy, Matomo, seed, checks) is the same.
+
+1. **Images.** Build them on the development machine from the release (`docker build --pull --no-cache --target cms -t
+   fuji-yama-cms:<tag> .`, likewise `web` and `matomo`), load them in Portainer (*Images > Import*) and check *Images* shows
+   `fuji-yama-cms`, `fuji-yama-web` and `fuji-yama-matomo` with the same tag. Import the Matomo image of this release: the
+   response-header and worker configs are now baked into it (before, they were bind-mounted from the repository). Prefer a
+   real tag (for example `1.0.0`) over `latest` and set the stack variable `VERSION` to it: `fuji-yama-web:latest` is also
+   the name of the mock-up image, and an update or rollback is then only a change of `VERSION`.
+2. **Stack.** *Stacks > Add stack*, name `fuji-yama` (it must match: the volumes and networks are fixed by name, the
+   containers by `container_name`), build method *Web editor*, paste the contents of `docker-compose.portainer.yml`.
+3. **Variables.** Under *Environment variables* use *Advanced mode* and paste the lines of `.env.production.example`, filled
+   in as in section 3 (or *Load variables from .env file* with a file you keep on your own machine, never in the
+   repository). The error texts that say "set X in .env" mean "set X under Environment variables". No quotes and no `$`
+   in a value (the secret generator in `.env.production.example` produces safe characters). Leave the `SMTP_*`
+   lines out for now.
+4. **Cutover (section 4).** In *Containers*, stop `fuji-yama-web` (the mock-up) and rename it to `fuji-yama-web-mockup`,
+   then *Deploy the stack*. Containers and health show in *Containers*; the logs of `fuji-yama-cms` are the ones to
+   read.
+5. **Commands.** Every `docker exec` of this runbook is a *Containers > <name> > Console* session (command `/bin/sh`,
+   user `root`; for Matomo's `php console` choose user `www-data`). Example of the seed, typed in the console of
+   `fuji-yama-cms`: `ALLOW_DESTRUCTIVE_RESET=yes python manage.py seed_content --confirm-reset=fujiyama`.
+6. **Changing a variable** (removing `INITIAL_ADMIN_PASSWORD` after the first sign-in, switching on `SMTP_*`, a new
+   `VERSION`): edit it under *Stacks > fuji-yama > Environment variables* and use *Update the stack*; the data stays.
+7. **Rollback (section 12).** Stop and remove the stack (*Remove this stack*; leave "remove volumes" unticked), then
+   rename `fuji-yama-web-mockup` back to `fuji-yama-web` and start it. A bad CMS update: set `VERSION` to the previous tag
+   and update the stack, after restoring the backup of section 8 when a migration ran.
+
+Keep `docker-compose.portainer.yml` identical to `docker-compose.yml` except for the `build:` lines. Check after any
+edit of either file: `docker compose --env-file .env.production.example -f <file> config` must print the same for both
+once the `build:` blocks are ignored.
 
 ## 4. Cutover (the site is down from here until section 5.1 is done)
 

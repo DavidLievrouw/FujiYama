@@ -126,8 +126,6 @@ services:
       MATOMO_DATABASE_PASSWORD: ${MATOMO_DB_PASSWORD:?set MATOMO_DB_PASSWORD in .env}
     volumes:
       - matomo_config:/var/www/html/config
-      - ./docker/matomo-headers.conf:/etc/apache2/conf-enabled/fuji-yama-headers.conf:ro
-      - ./docker/matomo-mpm.conf:/etc/apache2/conf-enabled/fuji-yama-mpm.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1/matomo.php || exit 1"]
       interval: 30s

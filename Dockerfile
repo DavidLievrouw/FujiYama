@@ -48,6 +48,9 @@ FROM matomo:5.14.3-apache AS matomo
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
+# Response headers and Apache worker cap (R59, R62), baked in so the image runs without bind mounts (Portainer stacks).
+COPY docker/matomo-headers.conf /etc/apache2/conf-enabled/fuji-yama-headers.conf
+COPY docker/matomo-mpm.conf /etc/apache2/conf-enabled/fuji-yama-mpm.conf
 
 FROM nginx:1.31.10-alpine3.24-slim AS web
 # Apply the distribution's security fixes that are newer than the pinned base image (R60).

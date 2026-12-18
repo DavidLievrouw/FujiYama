@@ -18,7 +18,8 @@ read-only check scripts) is built and awaits the owner's review; the deployment 
 | `docs/` | `go-live-runbook.md` (production procedure, M9) and `usability-test.md` |
 | `.env.production.example` | template for the production `.env` (copy, fill in, `chmod 600`) |
 | `Dockerfile` | targets `cms` (gunicorn; also runs `jobs`) and `web` (nginx) |
-| `docker-compose.yml` | production (needs `.env`; no published port) |
+| `docker-compose.yml` | production (needs `.env`; no published port; builds the images) |
+| `docker-compose.portainer.yml` | the same stack for a Portainer web-editor stack: images only, variables in the stack (runbook 3.1) |
 | `docker-compose.local.yml` | local development (needs `.env.local`; Mailpit included) |
 
 ## Local database (one time)
@@ -134,7 +135,7 @@ is a named volume (`fuji-yama_matomo_config`).
 
 Backup and restore: include the database `matomo` and the volume `fuji-yama_matomo_config` in the host backup (same
 procedure as below). The `seed_content` reset never touches Matomo (not its database, not its volume). Apache runs with
-at most six workers (`docker/matomo-mpm.conf`, mounted read-only); memory, limits and figures are in "Performance and
+at most six workers (`docker/matomo-mpm.conf`, copied into the image); memory, limits and figures are in "Performance and
 resources" below.
 
 ## Checks (no CI; all run locally, all exit non-zero on failure)
@@ -301,7 +302,7 @@ restarted stack, so it is reported but not credited to a change.
 - **Compose:** `json-file` log rotation (10 MB x 3) on every service, explicit `tmpfs` sizes (`cms` 64m, `jobs` 16m,
   `web` 32m; proven with the upload, sign-in and a 9 MB body that gets the Dutch 413 page: no "no space left"), limits
   from the table below.
-- **Matomo Apache workers** (`docker/matomo-mpm.conf`, mounted read-only): prefork with at most 6 workers instead of
+- **Matomo Apache workers** (`docker/matomo-mpm.conf`, copied into the image): prefork with at most 6 workers instead of
   150, recycled after 1000 requests. Latency unchanged (median 21 ms, p95 24-25 ms); a burst of 600 hits takes 0.7 s
   longer in total because workers are capped. R59's settings are unchanged.
 
@@ -393,8 +394,9 @@ They are part of the runbook (section 9) and of `scripts/postdeploy_check.py`.
 
 **The full, step-by-step procedure (M9) is [`docs/go-live-runbook.md`](docs/go-live-runbook.md):** preflight,
 databases, `.env` (template: [`.env.production.example`](.env.production.example)), build, cutover, proxy settings, Matomo,
-the one-time seed, backups, the read-only checks, content review, rollback and updates. The summary above is only
-the outline.
+the one-time seed, backups, the read-only checks, content review, rollback and updates. Section 3.1 covers running the
+stack from Portainer with `docker-compose.portainer.yml` and the variables entered in the stack. The summary above is
+only the outline.
 
 ### Backup and restore
 
