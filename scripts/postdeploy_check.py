@@ -297,12 +297,15 @@ def check_tls(site: Site, report: Report) -> None:
         report.check(tls.version() in ("TLSv1.2", "TLSv1.3"), "TLS 1.2 or newer", str(tls.version()))
 
 
+TRACKER_SCRIPT = re.compile(r"/static/js/stats(\.[0-9a-f]+)?\.js")
+
+
 def check_matomo(site: Site, report: Report, matomo_url: str, home_html: str) -> None:
     if not matomo_url:
-        report.check("stats.js" not in home_html, "no tracker markup without MATOMO_URL")
+        report.check(not TRACKER_SCRIPT.search(home_html), "no tracker markup without MATOMO_URL")
         return
     report.check(
-        "stats.js" in home_html and "data-matomo" in home_html.lower().replace("data-matomo-url", "data-matomo"),
+        bool(TRACKER_SCRIPT.search(home_html)) and "data-matomo-url" in home_html,
         "the home page loads the tracker from its own files",
     )
     stats = Site(matomo_url)

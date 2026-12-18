@@ -192,9 +192,14 @@ change. Check these settings in the proxy host:
 - SSL: certificate valid, **Force SSL** on, **HTTP/2** on.
 - **HSTS off** here. The site already sends `Strict-Transport-Security`; a second header would appear twice (the check
   of section 9 reports it).
-- **Cache Assets** off, **Block Common Exploits** off, **Websockets** off. No custom Nginx configuration, with one
-  exception: if uploading a 5 MB photo in the admin (section 7.2) is rejected with *413 Request Entity Too Large*
-  from the proxy, add `client_max_body_size 10m;` under *Advanced*. The site itself accepts 8 MB uploads.
+- **Cache Assets** off, **Block Common Exploits** off, **Websockets** off. Custom Nginx configuration under
+  *Advanced*, two lines at most:
+  - `gzip off;` **always**. The proxy compresses responses that arrive uncompressed, which would also compress the
+    contact page and
+    the admin login that `web` deliberately sends uncompressed (BREACH, R62); `web` compresses everything else itself,
+    once (the section 9 script checks both).
+  - `client_max_body_size 10m;` only if uploading a 5 MB photo in the admin (section 7.2) is rejected with *413 Request
+    Entity Too Large* from the proxy. The site itself accepts 8 MB uploads.
 
 Open `https://fuji-yama.dalion.eu/`: the CMS answers (empty base content until section 7).
 
@@ -202,7 +207,7 @@ Open `https://fuji-yama.dalion.eu/`: the CMS answers (empty base content until s
 
 Add a proxy host: domain `stats.fuji-yama.dalion.eu`, scheme `http`, forward host `fuji-yama-matomo`, port `80`. SSL:
 request a new Let's Encrypt certificate, **Force SSL** on, **HTTP/2** on, **HSTS off** (Matomo sends its own). Same
-exclusions as in 5.1 (no cache, no exploit blocking, no websockets, no custom configuration).
+exclusions as in 5.1 (no cache, no exploit blocking, no websockets); no custom configuration needed.
 
 **Access list:** until the Matomo installation wizard is finished (section 6), assign an *Access List* that only allows
 your own public IP address. The wizard is public until the first super user exists.
