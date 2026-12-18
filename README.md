@@ -125,7 +125,7 @@ needs `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID`, `NET_BIND_SERVICE` 
 system (everything else dropped, `no-new-privileges`, memory and PID limits, no published port in production, the
 local one only on 127.0.0.1:8081). The official image declares `/var/www/html` as a volume: Matomo's code therefore
 lives in an anonymous volume that survives `up --force-recreate`. After bumping the image tag, renew it deliberately
-(`docker compose rm -sfv matomo matomo-archiver`, then `up -d`) and run `php console core:update --yes`. Only `config`
+(`docker compose rm -sfv matomo matomo-archiver`, then `up -d --build`) and run `php console core:update --yes`. Only `config`
 is a named volume (`fuji-yama_matomo_config`).
 
 Backup and restore: include the database `matomo` and the volume `fuji-yama_matomo_config` in the host backup (same
@@ -169,7 +169,36 @@ docker build --target cms -t fuji-yama-cms:latest .
 docker build --target web -t fuji-yama-web:latest .
 ```
 
+The Dockerfile upgrades the operating system packages of the `cms`, `web` and `matomo` images (`apt-get upgrade`,
+`apk upgrade`) so that fixed vulnerabilities in the pinned base images are picked up. Docker caches that layer: build
+with `--pull --no-cache` when you want fresh fixes (for example before a deployment).
+
 Mock-up preview: `cd mockup; python -m http.server 8099`.
+
+## Security checklist (R60, M7)
+
+Scope: the repository and the local stack. Production, nginx-proxy-manager, the shared MariaDB and the host are the
+owner's (production-only checks stay open until the first deployment, R53). Results of 18/12/2026; repeat before every
+go-live. No secrets or visitor data appear below.
+
+| Area | How to repeat | Result |
+| --- | --- | --- |
+| Dependencies | `uv export --no-hashes --no-emit-project -o req.txt`, then `uvx pip-audit -r req.txt --no-deps` | No known vulnerabilities. |
+| Images | Trivy (`aquasec/trivy`, `image --severity HIGH,CRITICAL --scanners vuln`) on `cms`, `web`, `matomo` | `web` 0. `cms` 23 and `matomo` 107, **none with a fix upstream** (Debian packages such as dpkg, gzip, systemd, sqlite3, perl-base; zlib `minizip` CVE-2023-45853 concerns a component our code does not use). Re-scan at every base image bump. |
+| Image secrets | Trivy `--scanners secret` on the three images; `docker history` | 0 findings. |
+| Repository secrets | gitleaks `git` over the history (not the working tree) | 1 finding, a dummy password constant in a test: false positive. |
+| Django settings | `manage.py check --deploy` with production settings | Clean except W002, W004, W006 and W022, which are silenced on purpose: nginx sets those headers (`SILENCED_SYSTEM_CHECKS`). |
+| Authorisation | `cms/core/tests/test_security.py` walks every admin URL as anonymous, editor and administrator, plus forged POSTs, uploads and the 2FA device rules (R42) | Anonymous: everything redirects to the login (except login, `jsi18n`, sprite). Editor: no users, groups, collections, documents, redirects, sites, workflows, messages-add or group-add. **Accepted low finding:** an editor can open a few report pages by URL (page-level data only); they are hidden from the menu. |
+| Uploads | `test_security.py` | Type, size and pixel limits, filename handling and damaged files. Media is served as an image with `nosniff`, `Content-Security-Policy: default-src 'none'` and read-only. |
+| Attack probes | curl against the local stack | Path traversal, bad `Host`, null byte: 400. `X-Forwarded-Host` is not reflected. No open redirect. TRACE 405, PUT 403. Contact POST without CSRF 403, forged `X-Limit-Req-Status` 403, oversized body 413, very long URL 414. `.env`, `.git`, `/admin/` and `/api/` 404; directory listings 403. gunicorn is unreachable from the database network. |
+| Web scan | OWASP ZAP baseline from its own container: `docker run --rm --network container:fuji-yama-local-web -v <dir>:/zap/wrk ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://localhost/ -r zap.html` | 0 failures, 10 warnings, 58 passes. Fixed: CSRF cookie without HttpOnly. Accepted: `unsafe-inline` in the **admin** CSP (Wagtail needs it; the public CSP is strict), no COEP (it would block the cross-origin Matomo script). The rest are false positives (comments in vendor scripts, escaped `next`) or informational. |
+| Headers and cookies | `curl -I` on public, admin and Matomo | CSP, HSTS, `nosniff`, frame options, referrer, permissions, COOP and CORP as in R16 and §9c.7. Admin responses are `no-store`. Session and CSRF cookies are Secure, HttpOnly and SameSite. |
+| Containers | `docker inspect` | `cms`, `jobs`, `web`: non-root, read-only root, all capabilities dropped, `no-new-privileges`, memory and PID limits, no published port in production. Matomo: documented exceptions (R59). |
+| Logs | `docker logs` of every container | Access log has no address or query string; the application logs no message content. nginx's error log is set to `crit` because its lines carry the visitor address and the request line: failed upstream requests therefore only show as status codes in the access log. |
+
+Fixed during the pass: `/_web_ok` was reachable from outside (now only loopback), a damaged image upload caused a 500
+(`DamageSafeImageField`), deleting an authenticator device without `user_id` caused a 500, the CSRF cookie was not
+HttpOnly, and the images now pick up OS security updates.
 
 ## Production (owner-run; the agent never deploys)
 

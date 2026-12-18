@@ -5,6 +5,10 @@ FROM python:3.13.12-slim-bookworm AS python-base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
+# Apply the distribution's security fixes that are newer than the pinned base image (R60).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 
 FROM python-base AS builder
 RUN apt-get update \
@@ -37,7 +41,15 @@ USER 10001:10001
 ENTRYPOINT ["python", "/app/entrypoint.py"]
 CMD ["serve"]
 
+FROM matomo:5.14.3-apache AS matomo
+# Same security upgrade as above (R60); the image is otherwise the vendor's.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 FROM nginx:1.31.10-alpine3.24 AS web
+# Apply the distribution's security fixes that are newer than the pinned base image (R60).
+RUN apk upgrade --no-cache
 COPY --from=cms /app/staticfiles /srv/static
 COPY docker/errors/ /srv/_errors/
 COPY docker/nginx.conf.template /etc/nginx/nginx.conf.template

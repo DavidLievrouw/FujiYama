@@ -1,7 +1,7 @@
 # Generated at start-up into /tmp/nginx/nginx.conf (read-only root file system); only ${RESOLVER} is substituted.
 worker_processes 1;
 pid /tmp/nginx/nginx.pid;
-error_log /dev/stderr warn;
+error_log /dev/stderr crit; # warn/error lines carry the visitor address and the full request line (privacy)
 
 events {
   worker_connections 512;
@@ -87,9 +87,9 @@ http {
     }
 
     # Container healthcheck for nginx itself (loopback only); the application check is the proxied /healthz.
+    # `return` runs before the access phase, so allow/deny would not apply here: check the peer explicitly.
     location = /_web_ok {
-      allow 127.0.0.1;
-      deny all;
+      if ($realip_remote_addr != 127.0.0.1) { return 404; }
       access_log off;
       default_type text/plain;
       return 200 "ok\n";

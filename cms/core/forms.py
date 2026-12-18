@@ -1,8 +1,11 @@
+import struct
+
 from django import forms
 from django.utils.translation import gettext_lazy as _
 from PIL import Image as PillowImage
 from PIL import UnidentifiedImageError
 from wagtail.admin.forms.auth import LoginForm as WagtailLoginForm
+from wagtail.images.fields import WagtailImageField
 from wagtail.images.forms import BaseImageForm
 from wagtail.users.forms import UserCreationForm as WagtailUserCreationForm
 from wagtail.users.forms import UserEditForm as WagtailUserEditForm
@@ -10,8 +13,25 @@ from wagtail.users.forms import UserEditForm as WagtailUserEditForm
 MAX_IMAGE_SIDE = 4000
 
 
+class DamageSafeImageField(WagtailImageField):
+    """Wagtail decodes the whole picture to count its pixels and lets a damaged file escape as a server error."""
+
+    def check_image_pixel_size(self, f):
+        try:
+            super().check_image_pixel_size(f)
+        except (OSError, SyntaxError, ValueError, struct.error, PillowImage.DecompressionBombError) as exc:
+            raise forms.ValidationError(_("Dit bestand is geen geldige foto."), code="invalid_image") from exc
+
+
 class ClubImageForm(BaseImageForm):
-    """Wagtail already checks the type and file size; this adds the longest-side limit (R21)."""
+    """Wagtail already checks the type and file size; this adds the longest-side limit (R21) and a clear refusal of
+    damaged files."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields.get("file")
+        if isinstance(field, WagtailImageField):
+            field.__class__ = DamageSafeImageField  # same state, only the pixel check is guarded
 
     def clean_file(self):
         upload = self.cleaned_data["file"]

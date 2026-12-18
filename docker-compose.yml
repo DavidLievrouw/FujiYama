@@ -99,10 +99,11 @@ services:
 
   # Visit statistics (R59): own host name (MATOMO_URL, https://stats.<site host>) through nginx-proxy-manager, own
   # database and user `matomo`. Not read-only and not all capabilities dropped: Apache and the Matomo entrypoint
-  # start as root, copy the code and drop to www-data (see README, "Visit statistics"). Only `config` is a volume, so
-  # an image bump brings new code and keeps the configuration.
+  # start as root, copy the code and drop to www-data (see README, "Visit statistics"). The image declares
+  # /var/www/html as a volume: its code survives recreation, only `config` is named (README explains the image bump).
   matomo:
-    image: matomo:5.14.3-apache
+    build: { context: ., target: matomo }
+    image: fuji-yama-matomo:${VERSION:-latest}
     container_name: fuji-yama-matomo
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -128,7 +129,8 @@ services:
     pids_limit: 256
 
   matomo-archiver: # hourly core:archive; browser-triggered archiving is switched off in Matomo
-    image: matomo:5.14.3-apache
+    build: { context: ., target: matomo }
+    image: fuji-yama-matomo:${VERSION:-latest}
     container_name: fuji-yama-matomo-archiver
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]

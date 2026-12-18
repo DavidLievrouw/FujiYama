@@ -109,7 +109,8 @@ services:
   # code and drop to www-data (see README, "Visit statistics").
   matomo:
     profiles: [stats]
-    image: matomo:5.14.3-apache
+    build: { context: ., target: matomo }
+    image: fuji-yama-matomo:local
     container_name: fuji-yama-local-matomo
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -136,7 +137,8 @@ services:
 
   matomo-archiver: # hourly core:archive; browser-triggered archiving is switched off in Matomo
     profiles: [stats]
-    image: matomo:5.14.3-apache
+    build: { context: ., target: matomo }
+    image: fuji-yama-matomo:local
     container_name: fuji-yama-local-matomo-archiver
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]

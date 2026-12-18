@@ -139,9 +139,13 @@ class OwnerGuardedDeviceDeleteView(otp_views.DeviceDeleteView):
 
     def dispatch(self, request, *args, **kwargs):
         device = get_object_or_404(TOTPDevice, pk=kwargs["pk"])
+        self.owner_id = device.user_id
         if device.user_id != request.user.pk:
             _require_verified_superuser(request)
         return super().dispatch(request, *args, **kwargs)
+
+    def get_success_url(self):
+        return reverse("wagtail_2fa_device_list", kwargs={"user_id": self.owner_id})
 
 
 class PagesMenuItem(MenuItem):

@@ -297,6 +297,19 @@ class TestNotifications:
         assert notifications.process_due() == 0
         assert len(mail.outbox) == 1
 
+    def test_line_breaks_in_the_email_field_are_refused(self, client, home):
+        body = client.post(URL, payload(email="an@example.test\r\nBcc: spam@example.test")).content.decode()
+        assert "geldig e-mailadres" in body
+        assert ContactMessage.objects.count() == 0
+
+    def test_line_breaks_in_the_name_cannot_add_mail_headers(self, client, home, smtp_on):
+        client.post(URL, payload(naam="An\r\nBcc: spam@example.test"))
+        assert notifications.process_due() == 1
+        sent = mail.outbox[0]
+        assert sent.bcc == []
+        assert "Bcc" not in sent.message()
+        assert sent.reply_to == ["an@example.test"]
+
     def test_failure_schedules_a_retry_and_stores_only_a_code(self, message, smtp_on):
         now = timezone.now()
         with mock.patch("django.core.mail.EmailMessage.send", side_effect=smtplib.SMTPException("user@secret.test")):
