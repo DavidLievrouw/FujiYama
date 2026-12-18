@@ -1,6 +1,7 @@
 # Fuji-Yama Karate Wachtebeke – Phase 2: responsive site with a CMS
 
-Status: **M1–M8 built and approved** (see the status paragraphs under §8); M9 remains (M8 was the efficiency and
+Status: **M1–M8 built and approved** (see the status paragraphs under §8); M9 is deployed and its content is approved,
+with the day-1 resource check and the e-mail switch-on still open (M8 was the efficiency and
 performance pass, R62; go-live is M9). Owner decisions and analyst review are
 complete; the analyst review of M6–M9 (after M5; M8 added later) is recorded in §9b/§9c and the milestone texts. Phase 1 (the
 approved mock-up) is described in [`PLAN.md`](PLAN.md). **§9b holds the accepted decisions: where it differs from an
@@ -794,10 +795,25 @@ that a private review window (access list) is wanted. **Not verifiable here, don
 the production MariaDB version and collation, real client IP behind the proxy, gzip once through the proxy, TLS and HSTS
 once, the day-1 `docker stats`. Still not verified: the admin at 390 px (open since M3) and an offline build.
 
+**Go-live result (18/12/2026):** the owner deployed the stack through Portainer (stack `fuji-yama`) and ran the runbook up
+to and including section 8 (backups use the new `scripts/backup-fujiyama.ps1` and `scripts/restore-fujiyama.ps1`, which
+prompt for the database password; tested locally on a scratch database and volume). **E-mail (7.4) is deliberately still
+off**; the club mailbox gets no notifications until the SMTP variables are set. Read-only checks by the agent against
+`https://fuji-yama.dalion.eu` (statistics on): 75 checks, 0 failed, after two corrections. (1) nginx-proxy-manager
+compressed `/contact/` and `/beheer/login/` until the owner added `gzip off;` to the proxy host (now in the runbook, 5.1);
+(2) the tracker check matched a literal `stats.js` instead of the hashed file name (script fixed). Lighthouse mobile,
+3 runs per page: performance, accessibility, best practices and SEO 100 on all five pages (LCP 0.9-1.7 s). Client IP
+(R19): the stored address was the owner's public address, so `TRUSTED_PROXY` (`172.18.0.4`, the proxy on
+`motorsports_net`) works; Matomo `proxy_ips` is set to the same address. The `TEST` message was deleted. **The owner
+approved the content review (section 10), except for the e-mail.** Open: the day-1 resource check (runbook section 11,
+owner, 19/12/2026), switching e-mail on (7.4), and the two unverified items above. M9 is therefore **deployed and
+content-approved; the final close-out waits for section 11.**
+
 ### Handover to the next agent (state after M9)
 
-M9 is the last milestone. What remains is the owner's: run the runbook, then tell the agent to run the read-only checks
-(runbook section 9) and report; record the results, the day-1 resources and the final approval here. Never deploy,
+M9 is the last milestone. The owner has run the runbook through section 8 and approved the content (see the "Go-live
+result" paragraph above). What remains: the owner's day-1 `docker stats` (section 11), which the agent compares with the
+README limits table before recording the final approval here, and the e-mail switch-on (7.4). Never deploy,
 merge or log in to the server. The material below is unchanged from M8 and still describes the code.
 
 Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M8 entry before debugging), this plan

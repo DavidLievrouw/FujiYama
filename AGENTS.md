@@ -413,5 +413,15 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   `config:delete --section=General --key=proxy_ips --value=1.2.3.4`. The README had the wrong form until the owner hit it
   in production: run every command of a runbook once locally before handing it over. `<placeholders>` in a command are
   not shell text (bash reads `<name>` as a redirect).
+- **M9 – production findings:** nginx-proxy-manager gzips responses that arrive uncompressed, which defeated the
+  no-compression rule for `/contact/` and `/beheer/login/` (BREACH) until `gzip off;` was added under *Advanced* of the
+  proxy host (the section 9 check caught it; the proxy default was not on the runbook). Production serves hashed static
+  names (`stats.<hash>.js`): match them with a pattern, never a literal file name. `getent ahostsv4 <ip>` just echoes
+  the IP, so it proves nothing about `TRUSTED_PROXY`; `/tmp/nginx/real-ip.conf` in the `web` container shows the address
+  that is trusted. On the owner's host the `proxy` and database networks are one network (`motorsports_net`), and the
+  NPM address on it is the `TRUSTED_PROXY` and Matomo `proxy_ips` value. After a stack update the proxy may keep the old
+  container address until it reloads (suspected once, not confirmed). Passwords typed into a chat or a script line leak
+  (a MariaDB root password and the Portainer admin password were pasted): scripts prompt for them (`backup-fujiyama.ps1`,
+  `restore-fujiyama.ps1`) and the owner rotates what was exposed.
 - **M9 – still unverified:** the 390 px admin check (open since M3) and an offline build were never done;
   list them as unverified instead of implying coverage.
