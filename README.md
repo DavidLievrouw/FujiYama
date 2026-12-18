@@ -414,7 +414,10 @@ only the outline.
 `scripts/backup-fujiyama.ps1` makes the backups in one run (PLAN-2.md, R7): copy it to the host and run
 `pwsh ./backup-fujiyama.ps1`. It asks for the MariaDB password (or reads `MARIADB_ROOT_PASSWORD`), dumps `fujiyama` and
 `matomo`, and archives both volumes into `./backup/` with a timestamp (`-SkipMissingVolumes` before the first
-deployment). The password never appears on a command line. The commands below are what it does, plus the restore.
+deployment). The password never appears on a command line. `scripts/restore-fujiyama.ps1` restores a run
+(`pwsh ./restore-fujiyama.ps1 [-Stamp 20261218-174856]`, newest by default): it checks all files, asks you to type
+`RESTORE`, stops the five Fuji-Yama containers, reloads both databases, replaces both volumes (keeping UID 10001) and
+starts the containers again; after a failure they stay stopped. The commands below are what the scripts do, as a manual fallback.
 Back up both parts together, at least before every deployment with migrations and before a `seed_content` reset:
 
 - the database `fujiyama` (consistent dump with `--single-transaction`);

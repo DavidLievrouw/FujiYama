@@ -289,8 +289,13 @@ writes to `./backup/`:
 - the database `fujiyama` and the database `matomo` (`mariadb-dump --single-transaction`);
 - the volumes `fuji-yama_media` and `fuji-yama_matomo_config`.
 
-Before the first deployment the volumes do not exist yet: add `-SkipMissingVolumes`. The restore procedure is in the
-README ("Backup and restore"). **Make one backup and restore it on a scratch database** before go-live. Also run a backup
+Before the first deployment the volumes do not exist yet: add `-SkipMissingVolumes`. To restore, run
+`pwsh ./restore-fujiyama.ps1` (copy it next to the backup script; add `-Stamp <yyyyMMdd-HHmmss>` for an older run). It
+asks you to type `RESTORE`, because it replaces the current data. The manual commands are in the README ("Backup and
+restore"). **Test the pair once before go-live** on a throwaway database: create `fuji_scratch`, run
+`./backup-fujiyama.ps1 -Databases fuji_scratch -Volumes @()`, change something in it, then run
+`./restore-fujiyama.ps1 -Databases fuji_scratch -Volumes @() -StopContainers @()` and check that the change is gone
+(drop `fuji_scratch` afterwards). Also run a backup
 before every update with migrations (section 13.4). The folder holds password hashes and visitor messages: keep it private.
 
 ## 9. Read-only checks by the agent (after you report the deployment done)
