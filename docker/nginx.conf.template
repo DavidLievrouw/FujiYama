@@ -64,6 +64,16 @@ http {
     default "public, max-age=3600";
   }
 
+  # Compression (M8, R62): text only, never the admin or the contact page (their pages carry per-visitor tokens, so
+  # compressing them would open BREACH-style attacks); those locations switch it off below.
+  gzip on;
+  gzip_vary on;
+  gzip_proxied any;
+  gzip_comp_level 5;
+  gzip_min_length 512;
+  gzip_types text/css text/plain text/javascript application/javascript application/json application/manifest+json
+    application/xml image/svg+xml;
+
   server {
     listen 80 default_server;
     server_name _;
@@ -127,6 +137,7 @@ http {
     }
 
     location = /beheer/login/ {
+      gzip off;
       limit_req zone=login burst=20 nodelay;
       client_max_body_size 8m;
       include /etc/nginx/security-headers-admin.conf;
@@ -134,12 +145,14 @@ http {
     }
 
     location /beheer/password_reset/ {
+      gzip off;
       limit_req zone=reset burst=5 nodelay;
       include /etc/nginx/security-headers-admin.conf;
       include /etc/nginx/proxy-cms.conf;
     }
 
     location /beheer/ {
+      gzip off;
       client_max_body_size 8m;
       include /etc/nginx/security-headers-admin.conf;
       include /etc/nginx/proxy-cms.conf;
@@ -149,6 +162,7 @@ http {
     # mode: nginx only reports the verdict ($limit_req_status, passed on as X-Limit-Req-Status) and Django answers
     # with a 429 form page that keeps the visitor's message (R48).
     location = /contact/ {
+      gzip off;
       limit_req zone=contact burst=5 nodelay;
       limit_req_dry_run on;
       client_max_body_size 128k;

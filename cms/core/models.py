@@ -338,6 +338,7 @@ class HomePage(Page):
 
         context = super().get_context(request, *args, **kwargs)
         context["training_hours"] = home_hours()
+        context["home_cards"] = self.cards.select_related("image", "group", "link_page")
         return context
 
     @property
@@ -671,6 +672,8 @@ class ClubInformation(ClusterableModel, BaseSiteSetting):
             [FieldPanel("belt_tooltip"), FieldPanel("osu_tooltip")], heading="Uitleg die verschijnt bij het aanwijzen"
         ),
     ]
+    # One query for the settings, trial page and share image: every page shows them.
+    select_related = ["trial_target", "share_image"]
 
     class Meta:
         verbose_name = "Contactgegevens"

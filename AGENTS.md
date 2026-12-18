@@ -347,3 +347,34 @@ Verified pitfalls; check them before debugging from scratch. Add new ones at the
   owner will search for ("Matomo", not only "Statistieken"), and give each optional feature its own section and
   table-of-contents entry. `curl -I` output wraps long header values (the CSP): filter with `Select-String Strict`
   before reporting a header as missing, and remember browsers ignore HSTS over plain `http://`.
+- **M8 – measuring:** `docker stats` samples about once a second and misses short peaks (an upload showed 230 MiB,
+  the cgroup said 368 MiB): read `/sys/fs/cgroup/memory.peak` and `pids.peak` inside the container (a restart resets
+  them). Compare like with like: the same container restarted per run, the same data. A baseline taken on a used stack
+  and a final run on a fresh one differ by more than most tuning changes (Matomo 98 vs 22 MiB idle), so do not credit
+  a change for that. Health-state timing is quantised by the Docker healthcheck interval (5.4 s for `web`/`jobs`):
+  poll `cms` over HTTP instead. Python resolves `localhost` to `::1` first and waits 2 s per connection: connect to
+  `127.0.0.1` with a Host header. Do not run tests or builds during a measurement.
+- **M8 – Rancher port stall:** the host port forward of 8080 sometimes resets connections while the container is fine
+  (`ConnectionResetError` on the host, `wget` inside the container works). `docker restart` of `web` is not always
+  enough: `docker compose ... up -d --no-build --force-recreate web` restores it. Repeat the affected run.
+- **M8 – gunicorn and Python memory:** `--preload` lowers cold idle (-13%) but copy-on-write erases it after a few
+  bursts (176 vs 161 MiB): always measure warm. `--max-requests`, `MALLOC_ARENA_MAX=2` and `gthread` gave nothing or
+  cost more. Try variants without editing the image: a compose override file plus the `GUNICORN_CMD_ARGS` variable.
+  Local `DJANGO_DEBUG=true` makes no measurable difference, and the template loader is cached even then. Willow reports
+  one frame for animated WebP, so `WAGTAILIMAGES_MAX_IMAGE_PIXELS` cannot limit them; the 4000 px side check in
+  `ClubImageForm` already caps single frames at 16 MP.
+- **M8 – Docker:** `UV_COMPILE_BYTECODE` plus `compileall` halves start-up (3.2 to 1.7 s) for +48 MB; BuildKit cache
+  mounts for uv saved only 4% on a rebuild. `nginx:...-alpine-slim` of the same pinned version works unchanged
+  (`realip` and `gzip_static` modules included). Test files are excluded in `.dockerignore`, so production code must
+  never import a test helper. A `tmpfs` counts as container memory: a 32m tmpfs needs a `mem_limit` above 32m.
+- **M8 – nginx gzip:** compression makes the ETag weak (`W/"..."`) and drops `Accept-Ranges`; the header-diff gate
+  must list both. Keep `gzip off` on `/beheer/` and the contact page (BREACH). `gzip_static` saved 0.25 ms per request
+  and was not worth a build step. An interactive `python -` started by a typo (a here-string piped into `cd`) flooded
+  the output with 111 MB: pipe scripts to `uv run python -` only on their own line, or write them to a file.
+- **M8 – Wagtail queries:** `select_related` on a `BaseSiteSetting` is the class attribute `select_related = [...]`,
+  not a queryset call. Related objects of an inline child (`self.cards`) need `.select_related(...)` in
+  `get_context` and the template must use that context variable. Prove an N+1 fix by comparing rendered HTML before and
+  after (the oracle in `scripts/measure.py`) and keep the counts as test ceilings (`test_query_counts.py`).
+- **M8 – Matomo:** Apache prefork defaults let a burst of tracking hits grow the container to ten workers (218 MiB);
+  a version-controlled `docker/matomo-mpm.conf` (6 workers) cut that by 56% with the same latency. The benchmark adds
+  visits to the local Matomo database; the `seed_content` reset does not remove them.

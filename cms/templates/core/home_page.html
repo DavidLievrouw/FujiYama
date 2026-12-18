@@ -39,7 +39,7 @@
       <h2>{{ page.audience_heading }}</h2>
       {% if page.audience_intro %}<p>{{ page.audience_intro }}</p>{% endif %}
     </div>
-    {% with cards=page.cards.all %}{% if cards %}
+    {% with cards=home_cards %}{% if cards %}
     <div class="cards">
       {% for card in cards %}
       <article class="card">

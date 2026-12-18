@@ -17,7 +17,7 @@ RUN apt-get update \
 COPY --from=ghcr.io/astral-sh/uv:0.10.9 /uv /usr/local/bin/uv
 WORKDIR /app
 COPY cms/pyproject.toml cms/uv.lock ./
-RUN UV_PROJECT_ENVIRONMENT=/app/.venv uv sync --frozen --no-dev --no-install-project --python-preference only-system
+RUN UV_COMPILE_BYTECODE=1 UV_PROJECT_ENVIRONMENT=/app/.venv uv sync --frozen --no-dev --no-install-project --python-preference only-system
 
 FROM python-base AS cms
 RUN apt-get update \
@@ -32,8 +32,10 @@ ENV PATH=/app/.venv/bin:$PATH \
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY cms/ /app/
-# Build-only settings: no database, no secrets, no bootstrap or reset.
+# Build-only settings: no database, no secrets, no bootstrap or reset. The read-only root filesystem cannot write
+# bytecode at runtime (PYTHONDONTWRITEBYTECODE), so the application's is compiled here (the venv's by uv, above).
 RUN DJANGO_SETTINGS_MODULE=fujiyama.settings.build python manage.py collectstatic --noinput \
+    && python -m compileall -q -j 0 -x '/\.venv/|/staticfiles/' /app \
     && mkdir -p /app/media \
     && chown 10001:10001 /app/media \
     && chmod -R a+rX /app
@@ -47,7 +49,7 @@ RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
-FROM nginx:1.31.10-alpine3.24 AS web
+FROM nginx:1.31.10-alpine3.24-slim AS web
 # Apply the distribution's security fixes that are newer than the pinned base image (R60).
 RUN apk upgrade --no-cache
 COPY --from=cms /app/staticfiles /srv/static

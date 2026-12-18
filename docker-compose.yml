@@ -30,6 +30,11 @@ x-hardening: &hardening
   cap_drop: [ALL]
   restart: unless-stopped
 
+# Container logs rotate (M8, R62): without a limit the json-file driver grows until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
 services:
   web: # nginx: static files, media, security headers, rate limits, proxy to cms
     <<: *hardening
@@ -47,8 +52,9 @@ services:
       MATOMO_URL: ${MATOMO_URL:-}
     sysctls:
       net.ipv4.ip_unprivileged_port_start: "0"
-    tmpfs: [/tmp]
-    mem_limit: 96m
+    tmpfs: ["/tmp:size=32m"]
+    logging: *logging
+    mem_limit: 64m
     pids_limit: 64
 
   cms: # Wagtail / gunicorn (2 workers), non-root; the only service that writes media
@@ -72,9 +78,10 @@ services:
       timeout: 5s
       retries: 3
       start_period: 90s
-    tmpfs: [/tmp]
-    mem_limit: 512m
-    pids_limit: 256
+    tmpfs: ["/tmp:size=64m"]
+    logging: *logging
+    mem_limit: 480m
+    pids_limit: 64
 
   jobs: # same image as cms; scheduled maintenance (no migrations, accounts or web server)
     <<: *hardening
@@ -93,9 +100,10 @@ services:
       timeout: 5s
       retries: 3
       start_period: 120s
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:size=16m"]
+    logging: *logging
     mem_limit: 192m
-    pids_limit: 128
+    pids_limit: 64
 
   # Visit statistics (R59): own host name (MATOMO_URL, https://stats.<site host>) through nginx-proxy-manager, own
   # database and user `matomo`. Not read-only and not all capabilities dropped: Apache and the Matomo entrypoint
@@ -119,14 +127,16 @@ services:
     volumes:
       - matomo_config:/var/www/html/config
       - ./docker/matomo-headers.conf:/etc/apache2/conf-enabled/fuji-yama-headers.conf:ro
+      - ./docker/matomo-mpm.conf:/etc/apache2/conf-enabled/fuji-yama-mpm.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1/matomo.php || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 60s
+    logging: *logging
     mem_limit: 512m
-    pids_limit: 256
+    pids_limit: 64
 
   matomo-archiver: # hourly core:archive; browser-triggered archiving is switched off in Matomo
     build: { context: ., target: matomo }
@@ -147,6 +157,7 @@ services:
       - sh
       - -c
       - 'while true; do if [ -f config/config.ini.php ]; then php console core:archive --url="$$MATOMO_URL" || true; fi; sleep 3600; done'
+    logging: *logging
     mem_limit: 256m
     pids_limit: 64
 

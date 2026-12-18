@@ -3,6 +3,12 @@
 !cms/
 !docker/
 
+# Tests and the test settings are never needed in an image (nothing in production imports them)
+cms/conftest.py
+cms/**/tests
+cms/**/test_*.py
+cms/fujiyama/settings/test.py
+
 # Never in an image, at any depth
 **/.env
 **/.env.*

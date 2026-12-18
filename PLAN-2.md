@@ -1,7 +1,7 @@
 # Fuji-Yama Karate Wachtebeke – Phase 2: responsive site with a CMS
 
-Status: **M1–M7 built and approved** (see the status paragraphs under §8); M8–M9 remain
-(M8 is the efficiency and performance pass, R62; go-live is M9). Owner decisions and analyst review are
+Status: **M1–M7 built and approved; M8 built, awaiting the owner's review** (see the status paragraphs under §8); M9
+remains (M8 is the efficiency and performance pass, R62; go-live is M9). Owner decisions and analyst review are
 complete; the analyst review of M6–M9 (after M5; M8 added later) is recorded in §9b/§9c and the milestone texts. Phase 1 (the
 approved mock-up) is described in [`PLAN.md`](PLAN.md). **§9b holds the accepted decisions: where it differs from an
 older sentence in this document, §9b wins.** Accepted refinements are merged into the relevant sections; §9c supplies
@@ -99,13 +99,14 @@ services:
     networks: [proxy, internal]
     volumes:
       - media:/media:ro
-    mem_limit: 96m
+    mem_limit: 64m # M8: measured peak 18 MiB; its 32m tmpfs counts as memory
     pids_limit: 64
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     sysctls: { net.ipv4.ip_unprivileged_port_start: "0" }
-    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    tmpfs: ["/tmp:size=32m"]
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } } # every service (M8)
     environment:
       TRUSTED_PROXY: ${TRUSTED_PROXY:?set the actual nginx-proxy-manager network alias or IP}
 
@@ -144,12 +145,12 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 60s
-    mem_limit: 512m
-    pids_limit: 256
+    mem_limit: 480m # M8: measured peak 368.5 MiB (4000 x 4000 upload), 1.3 x, next 32 MiB
+    pids_limit: 64
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:size=64m"]
   jobs: # same image as cms; scheduled commands (R7), including notification retries (R27)
     image: fuji-yama-cms:${VERSION:-latest}
     container_name: fuji-yama-jobs
@@ -162,11 +163,11 @@ services:
       INITIAL_ADMIN_EMAIL: ""
       INITIAL_ADMIN_PASSWORD: ""
     mem_limit: 192m
-    pids_limit: 128
+    pids_limit: 64
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:size=16m"]
     healthcheck:
       test: ["CMD", "python", "jobs_healthcheck.py"] # stdlib-only heartbeat/state check, §9c.3
       interval: 30s
@@ -739,17 +740,37 @@ the owner** after the manual review. Three parts, one commit each:
   review: the guide got its own Matomo section (administrators, only while `MATOMO_URL` is set). Pitfalls are in
   `AGENTS.md` (entries marked M7).
 
-### Handover to the next agent (state after M7)
+**Status (M8):** M8 implemented on branch `m8-efficiency` (branched from `m7-security-matomo`), **awaiting the owner's
+review**. Contract §9c.11, decision R62. The full before/after table, the adopted and rejected changes with figures,
+the method and the final limits are in the README ("Performance and resources"); pitfalls are in `AGENTS.md` (entries
+marked M8). Adopted: tests excluded from the image, compiled bytecode (start-up 3.2 to 1.7 s, image +48 MB),
+`web` on `nginx:1.31.10-alpine3.24-slim` (129.8 to 53.4 MB), gzip for text (HTML+CSS+JS -61 to -72%, off for `/beheer/`
+and the contact page), N+1 fixes on the home page and club information (29 to 19 queries on `/`, HTML byte-identical)
+with query-count ceilings as tests, `json-file` log rotation and explicit `tmpfs` sizes on every service, measured
+limits (R20: `cms` 480m/64, `web` 64m/64, `jobs` 192m/64, Matomo 512m/64, archiver 256m/64) and a six-worker Apache
+cap for Matomo (-56% memory after a tracking burst). Rejected with figures: BuildKit cache mounts, `--preload`,
+`--max-requests`, `MALLOC_ARENA_MAX`, `gthread`, a pixel limit, `gzip_static`, PHP tuning in Matomo, an index
+migration. `pytest`: 432 passed, 1 skipped; ruff and `makemigrations --check` clean; no migration. Gates: hardening
+unchanged (UID 10001, read-only roots, all capabilities dropped, gunicorn unreachable from the database network);
+rendered HTML of seven pages byte-identical; Lighthouse mobile home 97 (baseline 96), others 100; from-scratch
+`up --build` with a new media volume, seed reset and a backup/restore round trip pass; no OOM kill, restart count 0.
+**Deviations to review:** (1) the `cms` idle goal of -15% is **not met** (-12%; only bytecode, -3 MiB, is a demonstrated
+cause); (2) nginx's compression makes the ETag of compressed responses weak and drops `Accept-Ranges`, two header
+differences beyond the three the gate allows; (3) for `web` (64m instead of 32m, its tmpfs counts as memory), `mailpit`,
+Matomo and the archiver the formula of §9c.11 section 5 was not applied literally, with reasons in the README table;
+(4) the baseline Lighthouse for the home page was 96, not the 97 recorded at M6.
 
-Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M7 entry before debugging), this plan
-(§8 milestones, R58 workflow, §9b, §9c), `README.md` (commands, backup/restore, break-glass). Work one milestone at a
-time and stop for the owner's OK at the end (R58).
+### Handover to the next agent (state after M8)
+
+Read first: `AGENTS.md` (conventions and "Lessons learned"; read every M1–M8 entry before debugging), this plan
+(§8 milestones, R58 workflow, §9b, §9c), `README.md` (commands, backup/restore, break-glass, "Performance and
+resources"). Work one milestone at a time and stop for the owner's OK at the end (R58).
 
 **Git state**
 - M1 is on `m1-skeleton`, M2 on `m2-site-settings-pages`, M3 on `m3-training-engine`, M4 on `m4-training-home`, M5 on `m5-calendar`,
-  M6 on `m6-hardening`, M7 on `m7-security-matomo` (each branched from the previous one, commits on top). M1–M7 are
-  pushed and approved. Unless the owner says they were merged, branch M8 from the M7 branch (name per R58). Never
-  merge, push to production or deploy; push only when asked.
+  M6 on `m6-hardening`, M7 on `m7-security-matomo`, M8 on `m8-efficiency` (each branched from the previous one, commits
+  on top). M1–M7 are pushed and approved; M8 is committed locally and awaits review. Unless the owner says they were
+  merged, branch M9 from the M8 branch (name per R58). Never merge, push to production or deploy; push only when asked.
 - The `phase-1-mockup` tag (R53) is pushed.
 - `mockup/` is untouched and stays the visual and content reference. `prompt-history.txt` is the owner's: never touch it.
 
@@ -758,11 +779,11 @@ time and stop for the owner's OK at the end (R58).
   there from scratch with new random secrets (the owner's other machine has its own). MariaDB container `mariadb` has
   databases `fujiyama` and `fujiyama_test` and user `fujiyama@%`; the password is in `.env.local` (git-ignored; never
   print or commit it). `.env.local.example` lists every variable.
-- The local stack runs the M6 build and was reseeded with `seed_content --confirm-reset=fujiyama` (admin =
+- The local stack runs the M8 build (with `--profile stats` for Matomo) and was reseeded with `seed_content --confirm-reset=fujiyama` (admin =
   `INITIAL_ADMIN_EMAIL`; slots start on the seeding day; Kerstvakantie 19/12/2026–02/01/2027, juniors cancelled 06/01/2027, the real activities of the M5 status). Rebuild after code
   changes with `docker compose --env-file .env.local -f docker-compose.local.yml up -d --build`. Mail goes to Mailpit at
   <http://localhost:8025>.
-- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (362 pass, 1 skipped, about 4 minutes),
+- Tests: `cd cms; uv run pytest -q -p no:cacheprovider --show-capture=no` (432 pass, 1 skipped, about 3 minutes),
   `uv run ruff check .`, `uv run ruff format --check .`.
 
 **Code map (`cms/`)**
@@ -790,7 +811,22 @@ time and stop for the owner's OK at the end (R58).
   `training/_weekly_hours.html`, `_break_banner.html`, `_upcoming.html` and the shared item `_event_item.html`. `docker/nginx.conf.template` and
   `docker/proxy-cms.conf` hold the contact limiting.
 
-**What M8 starts from**
+**What M9 starts from**
+- M9 (§8): go-live preparation. M8 is done: leaner images, gzip, measured limits (R20, README table), log rotation,
+  Matomo worker cap. Nothing was tuned on the server (R53).
+- **Compare in production (first real run):** `docker stats` and `cat /sys/fs/cgroup/memory.peak` of `cms`, `web`,
+  `jobs`, Matomo and its archiver against the README "Limits" table (local peaks: `cms` 368.5 MiB under the worst-case
+  upload, `jobs` 134 MiB, `web` 18 MiB, Matomo 183 MiB after a 600-hit burst, archiver 87 MiB; idle `cms` about 134
+  MiB, `jobs` 69 MiB, `web` 3 MiB). Matomo (512m) and the archiver (256m) are the limits the formula would lower
+  (256m, 128m): only do so after real data has been through them. Check `docker logs` rotation (10 MB x 3) and that
+  the compressed responses pass nginx-proxy-manager unchanged (`Content-Encoding: gzip` once, never twice).
+- Production prerequisites unchanged: `TRUSTED_PROXY`, the `proxy` and database networks, `MATOMO_URL`, DNS, the
+  nginx-proxy-manager proxy host and access list for the Matomo installation wizard (owner steps).
+- The editor usability test was run and approved (M6). The README "Backup and restore" names Matomo's database and
+  volume and was tested again in M8 (database, media, ownership 10001).
+- The M8 scope below is done and kept for reference.
+
+**What M8 started from**
 - M8 (§8, R62): the measured efficiency pass over the finished stack; read R62 and the M8 row first. Matomo, ALTCHA and
   the R60 checklist are in place: every gate must stay green (`pytest`, ruff, Lighthouse, the README security checklist).
 - The editor usability test was run and approved (M6). The README "Backup and restore" already names Matomo's
@@ -865,8 +901,7 @@ time and stop for the owner's OK at the end (R58).
   decision after M5).
 - Ask the owner one question at a time for any product, content or data-model decision not settled in the plan.
 - The plan has M7 (security hardening, R60, and self-hosted cookieless Matomo, R59), M8 (efficiency and performance,
-  R62) and go-live is M9. Nothing of M7
-  exists yet: do not add analytics or a third-party origin before M7.
+  R62) and go-live is M9. M7 and M8 are built; do not add a third-party origin beyond the approved Matomo (R59).
 
 ## 9. Original owner questions (answered)
 
@@ -1004,7 +1039,7 @@ already passed.
 | R17 | Throttling | `django-axes` 9.x for password logins: **five failures → 15-minute block per IP/canonical e-mail combination**, successful sign-in resets the counter, blocked attempts do not extend the block, and an administrator can unlock earlier (R39, implementation details in §9.3). Dutch lockout response, persisted database counters and server-side administrator-only reset. OTP keeps its own throttling. The nginx rate limit on the login URL remains a separate transport safeguard, not a replacement for the combination-based counter. Client IP handling: see R19. |
 | R18 | Caching | **No nginx micro-cache** at first (CSRF tokens and the time-relative "Volgende training" conflict with it). Static files are hashed (`ManifestStaticFilesStorage`) with long cache lifetimes. Add caching only if measurements (Lighthouse, load) require it, and then never for `/beheer/`, the contact page or logged-in users. |
 | R19 | Real client IP | Chain: visitor → nginx-proxy-manager (appends `X-Forwarded-For`) → `web` → gunicorn. Trust **only the actual nginx-proxy-manager alias/IP** through `set_real_ip_from`, never all private ranges. Use `real_ip_header X-Forwarded-For` and `real_ip_recursive on`; overwrite `X-Real-IP` and `X-Forwarded-For` with `$remote_addr`. Trust forwarded HTTPS only from that same proxy peer; otherwise use the actual HTTP scheme. Django/Axes reads only `X-Real-IP` (`AXES_IPWARE_META_PRECEDENCE_ORDER=("HTTP_X_REAL_IP",)`, install the pinned Axes `ipware` extra) and `SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https")`. `cms` joins `db` for SQL but binds HTTP only to its `internal` address and loopback (§9c.1), never its DB-network address or a published port. Test real visitor IP, forged headers, private-address visitors and blocked direct DB-network HTTP. Axes records the visitor IP; contact limiting uses nginx's per-IP state, without adding visitor IP to `ContactMessage`. |
-| R20 | Resources | Starting limits, to be measured with `docker stats`: `cms` 512 MB, gunicorn 2 workers; `web` 96 MB; `jobs` 192 MB; pids 256/64/128; from M7 also Matomo (R59). The M8 pass (R62) re-measures and re-tunes all of them from evidence. HTTP healthcheck (`/healthz` view, no `manage.py` spawn). |
+| R20 | Resources | Limits from the M8 measurement (R62; peaks read from the cgroup counters, formula in §9c.11 section 5): `cms` 480 MB, gunicorn 2 workers, pids 64; `web` 64 MB, pids 64; `jobs` 192 MB, pids 64; `mailpit` (local only) 128 MB; Matomo 512 MB and its archiver 256 MB, both pids 64 (R59). The starting values were `cms` 512 MB / 256, `web` 96 MB / 64, `jobs` 192 MB / 128, Matomo 512 MB / 256. Explicit `tmpfs` sizes (`cms` 64m, `jobs` 16m, `web` 32m) and `json-file` log rotation (10 MB x 3) on every service. Deviations from the formula (web, mailpit, Matomo, archiver) are explained in the README table. HTTP healthcheck (`/healthz` view, no `manage.py` spawn). |
 | R21 | Images | JPEG, PNG or WebP, max **5 MiB**, width and height each at most 4000 px; per-use alt required or an explicit decorative choice. WebP renditions with JPEG fallback for JPEG originals and **PNG fallback for PNG/WebP originals**, preserving transparency. Use native responsive picture/rendition tags, explicit dimensions and lazy loading below the fold. Upload validation, reference safety and paired-photo fidelity: §9c.6. |
 | R22 | Pages and menu | Five singleton types: **Home is `Site.root_page`; Training, Kalender, Over ons and Contact are its four fixed children**, with no children beneath them. No extra pages or reorderable sections. Editors cannot create/move/delete/re-slug or unpublish them (R46); enforce direct/bulk and scheduled-expiry restrictions on the server, not only hidden controls. Standard Wagtail Edit/Publish permissions do not supply this protection. Keep fixed Dutch menu labels and public slugs; use page URLs for links. Calendar month URLs use `RoutablePageMixin`. |
 | R23 | Separate new site | `mockup/` is **never modified**. The new site lives in `cms/` (plus new `Dockerfile`, compose files and `docker/`); CSS, fonts, icons and seed photos are copied once into `cms/` (`cms/static/`, `cms/seed/`), so nothing reads `mockup/` at build or seed time. The old mock-up `Dockerfile`, `docker-compose.yml` and `docker/` are replaced in M1 (git history keeps them). The mock-up stays previewable with `python -m http.server`. |

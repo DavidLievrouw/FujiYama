@@ -4,15 +4,16 @@ Website of the karate club Fuji-Yama Karate Wachtebeke (Wagtail/Django, MariaDB,
 docs and commits are English. Product spec: [`PLAN-2.md`](PLAN-2.md). Conventions: [`AGENTS.md`](AGENTS.md).
 The approved phase 1 mock-up is in `mockup/` (tag `phase-1-mockup`).
 
-Status: milestones M1–M6 of PLAN-2 (CMS with pages, training schedule, calendar, contact form, hardening and the
-editor guide). M7 (security review and statistics), M8 (efficiency and performance) and M9 (go-live preparation) follow.
+Status: milestones M1–M8 of PLAN-2 (CMS with pages, training schedule, calendar, contact form, hardening, the editor
+guide, security review and statistics, and the efficiency pass). M9 (go-live preparation) follows.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
 | `cms/` | Django/Wagtail project (`fujiyama/`, `core/`, `training/`, `club_calendar/`, `contact/`), `pyproject.toml`, `uv.lock` |
-| `docker/` | nginx configuration template, security headers, web entrypoint |
+| `docker/` | nginx configuration template, security headers, web entrypoint, Matomo headers and Apache worker limits |
+| `scripts/` | `measure.py`, the measurement helper of M8 (see "Performance and resources") |
 | `Dockerfile` | targets `cms` (gunicorn; also runs `jobs`) and `web` (nginx) |
 | `docker-compose.yml` | production (needs `.env`; no published port) |
 | `docker-compose.local.yml` | local development (needs `.env.local`; Mailpit included) |
@@ -129,8 +130,9 @@ lives in an anonymous volume that survives `up --force-recreate`. After bumping 
 is a named volume (`fuji-yama_matomo_config`).
 
 Backup and restore: include the database `matomo` and the volume `fuji-yama_matomo_config` in the host backup (same
-procedure as below). The `seed_content` reset never touches Matomo (not its database, not its volume). Measured on
-the local stack after use: Matomo about 280 MiB (limit 512), archiver about 50 MiB (limit 256), `web` 4 MiB.
+procedure as below). The `seed_content` reset never touches Matomo (not its database, not its volume). Apache runs with
+at most six workers (`docker/matomo-mpm.conf`, mounted read-only); memory, limits and figures are in "Performance and
+resources" below.
 
 ## Checks (no CI; all run locally, all exit non-zero on failure)
 
@@ -174,6 +176,119 @@ The Dockerfile upgrades the operating system packages of the `cms`, `web` and `m
 with `--pull --no-cache` when you want fresh fixes (for example before a deployment).
 
 Mock-up preview: `cd mockup; python -m http.server 8099`.
+
+## Performance and resources (M8, R62)
+
+A measured pass over the finished stack (local only; nothing was tuned on the server). Rule: measure, change, measure
+again; a change stays only if it improves the figure it targets and every gate holds. Results of 18/12/2026 on
+Rancher Desktop (dockerd), `docker-compose.local.yml`, seeded data. Medians of three runs unless noted; the 5-minute
+idle is one run. Raw files are not in the repository; repeat with the helper `scripts/measure.py`.
+
+How to repeat (stack running; run from `cms/`, not while tests or builds compete for the CPU):
+
+```powershell
+cd cms
+uv run python ..\scripts\measure.py stats --seconds 60   # S1 idle (docker stats, 1 s samples)
+uv run python ..\scripts\measure.py burst                # S2 600 public GETs, 8 at a time
+uv run python ..\scripts\measure.py admin                # S3 admin and editor screens
+uv run python ..\scripts\measure.py upload               # S4 4000 x 4000 photo just under 5 MiB
+uv run python ..\scripts\measure.py jobs                 # S5 200 job runs, memory growth
+uv run python ..\scripts\measure.py archive              # S6 Matomo archiving
+uv run python ..\scripts\measure.py transfer             # bytes per page, plain and gzip
+uv run python ..\scripts\measure.py queries              # database queries per page
+uv run python ..\scripts\measure.py headers --out h.json # response headers, plain and gzip
+uv run python ..\scripts\measure.py oracle --out o.json  # rendered HTML of 7 pages, frozen clock
+docker exec fuji-yama-local-cms cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/pids.peak   # true peaks
+```
+
+`docker stats` samples about once a second and misses short peaks (the upload showed 230 MiB there, the cgroup
+counter said 368 MiB): limits are therefore set from `memory.peak` and `pids.peak`.
+
+### Before and after
+
+| Figure | Before | After | Change |
+| --- | --- | --- | --- |
+| `cms` image | 477 MB | 525 MB | +48 MB (compiled bytecode) |
+| `web` image | 129.8 MB | 53.4 MB | -59% (nginx Alpine slim) |
+| Cold build `cms` / `web` (`--no-cache`) | 87 s / 85 s | 101 s / 97 s | +14 s (bytecode compile) |
+| `cms` start until healthy | 3.2 s | 1.7 s | -47% |
+| `cms` idle (60 s) | 152.0 MiB | 133.9 MiB | -11.9% |
+| `cms` idle after 5 min warm (n=1) | 185.1 MiB, 0.72% CPU | 162.7 MiB, 0.7% CPU | -12.1% |
+| `jobs` idle | 74.3 MiB | 68.9 MiB | -7% |
+| Matomo after 600 tracking hits (restarted per run) | 218-227 MiB, cgroup peak 234-250, 16 PIDs | 96-98 MiB, cgroup peak 180-183, 10-11 PIDs | -56% |
+| Burst (600 GETs): time / median / p95 | 4.8 s / 45 ms / 72 ms | 4.6 s / 43 ms / 65 ms | slightly faster |
+| Database queries `/` | 29 | 19 | -34% |
+| Database queries `/training/`, `/kalender/`, `/over-ons/`, `/contact/` | 20, 19, 13, 10 | 18, 17, 11, 8 | -2 each |
+| Text bytes (HTML + CSS + JS), `/` | 40,985 | 11,847 | -71% |
+| Text bytes `/training/`, `/kalender/`, `/over-ons/` | 38.5-41.4 kB | 11.4-11.8 kB | -70 to -72% |
+| Text bytes `/contact/` (the HTML itself stays uncompressed, BREACH) | 134.8 kB | 52.3 kB | -61% |
+| Lighthouse mobile, performance | home 96; others 99-100 | home 97; others 100 | not lower |
+
+Accessibility, best practices and SEO stay 100 on all five pages. Idle figures of `mailpit` (31.3 to 7.1 MiB) and
+Matomo (98.2 to 22.4 MiB) are not claimed: the baseline was taken after use, the final figure on a fresh start.
+The `cms` idle goal of -15% was **not met** (-12%). Of that, only the bytecode (-3 MiB) is a demonstrated effect; the
+rest is the difference between a baseline taken on a used database and the final run on a freshly seeded, freshly
+restarted stack, so it is reported but not credited to a change.
+
+### Adopted
+
+- **Tests out of the image** (`.dockerignore`): -315 KB; nothing in production imports them.
+- **Bytecode compiled at build** (`UV_COMPILE_BYTECODE`, `compileall`): start-up 3.2 s to 1.7 s, idle -3 MiB, image
+  +48 MB, build +14 s. Accepted: start-up and the first request after a restart matter more than disk.
+- **`web` on `nginx:1.31.10-alpine3.24-slim`** (same pinned versions): 129.8 to 53.4 MB. `nginx -t`, the hardening,
+  headers, client IP handling, rate limits, healthcheck and error pages are unchanged.
+- **gzip for text** in `docker/nginx.conf.template` (level 5, from 512 bytes; HTML, CSS, JS, JSON, manifest, SVG, XML,
+  plain text). **Off** for `/beheer/` and the contact page (per-visitor secrets and reflected input: BREACH). The
+  ALTCHA challenge at `/contact/uitdaging/` reflects nothing and stays compressible. Decompressed bytes equal the plain
+  ones; the only header differences are `Content-Encoding`, `Vary`, and, for compressed responses, a **weak ETag** and
+  no `Accept-Ranges` (both are nginx's standard behaviour for on-the-fly compression).
+- **Query fixes** (`HomePage.get_context`, `ClubInformation.select_related`): the home cards fetch their image,
+  group and link page with the cards, the club information fetches its two page/image relations with it. The
+  rendered HTML of the five pages and three calendar views is byte-identical. `core/tests/test_query_counts.py` holds
+  ceilings against a large dataset (`core/tests/large_dataset.py`): counts stay flat as data grows.
+- **Compose:** `json-file` log rotation (10 MB x 3) on every service, explicit `tmpfs` sizes (`cms` 64m, `jobs` 16m,
+  `web` 32m; proven with the upload, sign-in and a 9 MB body that gets the Dutch 413 page: no "no space left"), limits
+  from the table below.
+- **Matomo Apache workers** (`docker/matomo-mpm.conf`, mounted read-only): prefork with at most 6 workers instead of
+  150, recycled after 1000 requests. Latency unchanged (median 21 ms, p95 24-25 ms); a burst of 600 hits takes 0.7 s
+  longer in total because workers are capped. R59's settings are unchanged.
+
+### Rejected (measured, reverted or not applied)
+
+| Change | Figure | Why not |
+| --- | --- | --- |
+| BuildKit cache mounts for uv | dependency-change rebuild 58.6 s with, 60.9 s without (-4%) | Gain too small for the extra complexity. |
+| `--preload` | cold idle 128.8 vs 148.0 MiB, but after five bursts 176.0 vs 161.0 MiB (copy-on-write) | Worse in steady state. |
+| `--max-requests 1000` | warm idle 158.7 vs 161.0 MiB (-1.4%) | Inside the noise. |
+| `MALLOC_ARENA_MAX=2` | idle 148.1 vs 148.0, same peaks | No effect. |
+| gunicorn `gthread` 2 / 4 threads | CPU peak 194 / 189 vs 164%, DB connections 6 / 10 vs 4, upload peaks 214 / 228 vs 159-220 MiB; p95 not better | Costs more, gains nothing. |
+| `WAGTAILIMAGES_MAX_IMAGE_PIXELS = 16 M` | an animated WebP is accepted either way (Willow reports one frame); the 4000 px side check already caps single frames at 16 MP | Would only change an error text. |
+| `gzip_static` (pre-compressed files) | dynamic gzip costs 0.25 ms per request on the largest static file (0.43 vs 0.68 ms) | Not measurable by a visitor; extra build step. |
+| PHP tuning in Matomo | all 4,236 PHP files fit in OPcache; `memory_limit` 256M is Matomo's own requirement | Nothing to gain. |
+| Index migration | no table scanned by public pages has 1,000 or more rows without an index; `ContactMessage` is indexed | None needed (no migration in M8). |
+| Remaining query | the second `core_clubinformation` query (`training/venue.py`) and the two home button pages cost one flat query each | Needs request plumbing for one cached query; accepted. |
+
+Verified and unchanged: the template loader is the cached one even with `DJANGO_DEBUG=true`, static files use the
+manifest storage in strict mode, and `DJANGO_DEBUG=false` showed no material difference in memory or speed.
+Caching headers (audit only): hashed static files `immutable` for one year, other static files one hour, media one
+day, dynamic pages and the admin carry no cache lifetime from nginx.
+
+### Limits (R20)
+
+Formula: `mem_limit` = 1.3 x the highest peak in S1-S6 (cgroup counters), rounded up to 32 MiB; `pids_limit` = 2 x the
+highest PID count, at least 64; never below what S4 needs.
+
+| Service | Old (memory / PIDs) | Highest peak | New | Decided by |
+| --- | --- | --- | --- | --- |
+| `cms` | 512m / 256 | 368.5 MiB, 10 PIDs | **480m / 64** | S4 upload of a 4000 x 4000 photo |
+| `jobs` | 192m / 128 | 134.4 MiB, 9 PIDs | **192m / 64** | S5 (formula gives 192m) |
+| `web` | 96m / 64 | 18.4 MiB, 8 PIDs | **64m / 64** | S4; the formula gives 32m, but the 32 MiB `tmpfs` counts as memory |
+| `mailpit` (local) | 128m / 64 | 16.0 MiB, 19 PIDs | 128m / 64 | Unchanged: a development tool whose memory grows with stored mails |
+| `matomo` | 512m / 256 | 250 MiB before, 183 MiB after the worker cap, 11 PIDs | **512m / 64** | The formula gives 256m; kept at 512m because the local data set is tiny and PHP may use 256 MiB per request |
+| `matomo-archiver` | 256m / 64 | 87.1 MiB, 8 PIDs | 256m / 64 | The formula gives 128m; kept for the same reason |
+
+M9: compare the first real `docker stats` and `memory.peak` of production with this table before touching a limit.
+Matomo and the archiver are the two limits where real data may justify the formula's lower values.
 
 ## Security checklist (R60, M7)
 
