@@ -6,7 +6,9 @@ from datetime import date, timedelta
 
 from django import forms
 from wagtail.admin.forms import WagtailAdminModelForm
-from wagtail.admin.widgets import AdminDateInput, AdminTimeInput
+from wagtail.admin.widgets import AdminDateInput
+
+from core.widgets import HalfHourTimeInput
 
 from . import clock
 from .constants import WEEKDAY_CHOICES, OverrideKind, format_date
@@ -164,8 +166,8 @@ class ChangeFromDateForm(forms.Form):
         help_text="De nieuwe uren gelden vanaf deze dag. Daarvoor blijven de huidige uren gelden.",
     )
     weekday = forms.TypedChoiceField(label="Dag", coerce=int)
-    start_time = forms.TimeField(label="Begint om", widget=AdminTimeInput)
-    end_time = forms.TimeField(label="Eindigt om", widget=AdminTimeInput)
+    start_time = forms.TimeField(label="Begint om", widget=HalfHourTimeInput)
+    end_time = forms.TimeField(label="Eindigt om", widget=HalfHourTimeInput)
 
     def __init__(self, slot, *args, **kwargs):
         self.slot = slot

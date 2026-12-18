@@ -333,6 +333,11 @@ class TestAdminSection:
         assert "Beantwoorden per e-mail" in before_dropdown
         assert "Status wijzigen" in before_dropdown
 
+    def test_inspect_keeps_the_line_breaks_of_the_visitor(self, verified_admin_client, message):
+        ContactMessage.objects.filter(pk=message.pk).update(message="Eerste regel\r\nTweede <b>regel</b>\r\n\r\nDerde")
+        html = verified_admin_client.get(f"/beheer/berichten/inspect/{message.pk}/").content.decode()
+        assert "Eerste regel<br>Tweede &lt;b&gt;regel&lt;/b&gt;<br><br>Derde" in html
+
     def test_messages_cannot_be_added_by_hand(self, verified_admin_client, home):
         assert verified_admin_client.get("/beheer/berichten/add/").status_code in (302, 403, 404)
 

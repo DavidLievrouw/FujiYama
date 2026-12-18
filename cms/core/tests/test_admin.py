@@ -176,6 +176,17 @@ class TestGuide:
         assert "Gebruikers beheren (beheerders)" in body and "Technische instellingen (beheerders)" in body
 
 
+class TestTimeInputs:
+    def test_time_pickers_offer_half_hours(self, verified_admin_client, home):
+        for url in (
+            reverse("wagtailsnippets_club_calendar_calendarevent:add"),
+            reverse("wagtailsnippets_training_trainingslot:add"),
+            reverse("wagtailsnippets_training_sessionoverride:add"),
+        ):
+            html = verified_admin_client.get(url).content.decode()
+            assert html.count('"step": 30') >= 2, url
+
+
 class TestViewOnSite:
     def test_public_url_per_item(self, seeded):
         event = CalendarEvent.objects.create(

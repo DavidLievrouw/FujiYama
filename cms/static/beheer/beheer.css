@@ -18,3 +18,17 @@
 .fy-notice .w-panel__content p {
   margin: 0 0 0.5rem;
 }
+
+/* In a row of fields, the explanation sits under the control, so all controls start at the same height. */
+.w-field-row .w-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.w-field-row .w-field__errors {
+  order: -1;
+}
+
+.w-field-row .w-field__help {
+  order: 1;
+}

@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect
+from django.template.defaultfilters import linebreaksbr
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -66,6 +67,9 @@ class MessageInspectView(InspectView):
         if isinstance(value, datetime):
             # Wagtail's inspect template formats with |localize, which does not convert to Brussels time.
             return timezone.localtime(value)
+        if field_name == "message" and value:
+            # Keep the line breaks the visitor typed; linebreaksbr escapes the text first.
+            return linebreaksbr(value)
         return "–" if value is None or value == "" else value
 
     def get_context_data(self, **kwargs):
