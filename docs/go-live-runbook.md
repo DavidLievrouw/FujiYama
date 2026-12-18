@@ -282,14 +282,16 @@ or OVH refuses the mail. Section 9 sends a TEST message; it must arrive at the a
 
 ## 8. Backups (before step 4, and kept up)
 
-The host backup script is yours (PLAN-2.md, R7). It must contain, in one consistent run:
+Use `scripts/backup-fujiyama.ps1` (PLAN-2.md, R7). Copy it to the host and run `pwsh ./backup-fujiyama.ps1`; it asks for
+the MariaDB password, so nothing secret is typed into the command line or stored in the file. In one consistent run it
+writes to `./backup/`:
 
 - the database `fujiyama` and the database `matomo` (`mariadb-dump --single-transaction`);
 - the volumes `fuji-yama_media` and `fuji-yama_matomo_config`.
 
-The exact commands and the restore procedure are in the README ("Backup and restore"), tested locally. After the script
-is extended, **make one backup and restore it on a scratch database** before go-live. Also run a backup before every
-update with migrations (section 13.4).
+Before the first deployment the volumes do not exist yet: add `-SkipMissingVolumes`. The restore procedure is in the
+README ("Backup and restore"). **Make one backup and restore it on a scratch database** before go-live. Also run a backup
+before every update with migrations (section 13.4). The folder holds password hashes and visitor messages: keep it private.
 
 ## 9. Read-only checks by the agent (after you report the deployment done)
 

@@ -391,7 +391,7 @@ database and user `matomo` and the host name `stats.<site host>` for [Matomo](#v
   `X-Forwarded-For` is believed; without it the real client IP is not known (login lockout and rate limits).
 - Preflight: the `cms` container refuses to start when the database is unsuitable (version, charset, collation,
   privileges) and prints an English reason; nothing is migrated in that case.
-- Take a database and media backup before deploying a version with migrations (the host backup script is the owner's).
+- Take a database and media backup before deploying a version with migrations (`scripts/backup-fujiyama.ps1`, see "Backup and restore").
 - Start: `docker compose up -d --build`. nginx-proxy-manager forwards the proxy host to `fuji-yama-web:80`.
 
 Cutover from the mock-up: replace the `fuji-yama-web` container by this stack under the same name and proxy host.
@@ -411,7 +411,10 @@ only the outline.
 
 ### Backup and restore
 
-The owner's host script makes the backups (PLAN-2.md, R7); this section says what it must contain and how to restore.
+`scripts/backup-fujiyama.ps1` makes the backups in one run (PLAN-2.md, R7): copy it to the host and run
+`pwsh ./backup-fujiyama.ps1`. It asks for the MariaDB password (or reads `MARIADB_ROOT_PASSWORD`), dumps `fujiyama` and
+`matomo`, and archives both volumes into `./backup/` with a timestamp (`-SkipMissingVolumes` before the first
+deployment). The password never appears on a command line. The commands below are what it does, plus the restore.
 Back up both parts together, at least before every deployment with migrations and before a `seed_content` reset:
 
 - the database `fujiyama` (consistent dump with `--single-transaction`);
