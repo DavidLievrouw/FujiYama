@@ -19,15 +19,15 @@ jobs:
         image: mariadb:12.3.3
         env:
           MARIADB_ROOT_PASSWORD: ci-root
-          MARIADB_DATABASE: fujiyama_test
-          MARIADB_USER: fujiyama
-          MARIADB_PASSWORD: ci
+          MARIADB_DATABASE: fujiyama
         ports: ['3306:3306']
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-retries=20
+    # Root: the settings connect to `fujiyama` (makemigrations) and pytest creates and drops `fujiyama_test`
     env:
-      FUJIYAMA_DB_PASSWORD: ci
+      DB_USER: root
+      FUJIYAMA_DB_PASSWORD: ci-root
     defaults:
       run: { working-directory: cms }
     steps:
