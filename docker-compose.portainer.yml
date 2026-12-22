@@ -1,7 +1,8 @@
 # Production as a Portainer stack (web editor): paste this file into Stacks > Add stack, name the stack `fuji-yama`,
 # and enter the variables of `.env.production.example` under "Environment variables" (no .env file, no build).
-# The images must already exist on the host: fuji-yama-web, fuji-yama-cms and fuji-yama-matomo, all with tag ${VERSION}
-# (default `latest`). Keep this file identical to docker-compose.yml except for the `build:` lines (see the runbook).
+# The images fuji-yama-web, fuji-yama-cms and fuji-yama-matomo, all with tag ${VERSION} (default `latest`), must exist on
+# the host or be pullable from ${IMAGE_PREFIX} (a tagged release is published to ghcr.io by .github/workflows/release.yml).
+# Keep this file identical to docker-compose.yml except for the `build:` lines (see the runbook).
 # nginx-proxy-manager forwards to fuji-yama-web:80. No port is published; `cms` is never on the proxy network.
 name: fuji-yama
 
@@ -41,7 +42,7 @@ x-logging: &logging
 services:
   web: # nginx: static files, media, security headers, rate limits, proxy to cms
     <<: *hardening
-    image: fuji-yama-web:${VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}fuji-yama-web:${VERSION:-latest}
     container_name: fuji-yama-web
     depends_on:
       cms: { condition: service_healthy }
@@ -61,7 +62,7 @@ services:
 
   cms: # Wagtail / gunicorn (2 workers), non-root; the only service that writes media
     <<: *hardening
-    image: fuji-yama-cms:${VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}fuji-yama-cms:${VERSION:-latest}
     container_name: fuji-yama-cms
     networks:
       internal: { aliases: [cms-http] }
@@ -86,7 +87,7 @@ services:
 
   jobs: # same image as cms; scheduled maintenance (no migrations, accounts or web server)
     <<: *hardening
-    image: fuji-yama-cms:${VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}fuji-yama-cms:${VERSION:-latest}
     container_name: fuji-yama-jobs
     command: ["python", "manage.py", "run_jobs"]
     depends_on:
@@ -111,7 +112,7 @@ services:
   # start as root, copy the code and drop to www-data (see README, "Visit statistics"). The image declares
   # /var/www/html as a volume: its code survives recreation, only `config` is named (README explains the image bump).
   matomo:
-    image: fuji-yama-matomo:${VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}fuji-yama-matomo:${VERSION:-latest}
     container_name: fuji-yama-matomo
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -137,7 +138,7 @@ services:
     pids_limit: 64
 
   matomo-archiver: # hourly core:archive; browser-triggered archiving is switched off in Matomo
-    image: fuji-yama-matomo:${VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}fuji-yama-matomo:${VERSION:-latest}
     container_name: fuji-yama-matomo-archiver
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]

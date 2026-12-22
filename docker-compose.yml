@@ -39,7 +39,7 @@ services:
   web: # nginx: static files, media, security headers, rate limits, proxy to cms
     <<: *hardening
     build: { context: ., target: web }
-    image: fuji-yama-web:${VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}fuji-yama-web:${VERSION:-latest}
     container_name: fuji-yama-web
     depends_on:
       cms: { condition: service_healthy }
@@ -60,7 +60,7 @@ services:
   cms: # Wagtail / gunicorn (2 workers), non-root; the only service that writes media
     <<: *hardening
     build: { context: ., target: cms }
-    image: fuji-yama-cms:${VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}fuji-yama-cms:${VERSION:-latest}
     container_name: fuji-yama-cms
     networks:
       internal: { aliases: [cms-http] }
@@ -85,7 +85,7 @@ services:
 
   jobs: # same image as cms; scheduled maintenance (no migrations, accounts or web server)
     <<: *hardening
-    image: fuji-yama-cms:${VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}fuji-yama-cms:${VERSION:-latest}
     container_name: fuji-yama-jobs
     command: ["python", "manage.py", "run_jobs"]
     depends_on:
@@ -111,7 +111,7 @@ services:
   # /var/www/html as a volume: its code survives recreation, only `config` is named (README explains the image bump).
   matomo:
     build: { context: ., target: matomo }
-    image: fuji-yama-matomo:${VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}fuji-yama-matomo:${VERSION:-latest}
     container_name: fuji-yama-matomo
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -138,7 +138,7 @@ services:
 
   matomo-archiver: # hourly core:archive; browser-triggered archiving is switched off in Matomo
     build: { context: ., target: matomo }
-    image: fuji-yama-matomo:${VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}fuji-yama-matomo:${VERSION:-latest}
     container_name: fuji-yama-matomo-archiver
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]

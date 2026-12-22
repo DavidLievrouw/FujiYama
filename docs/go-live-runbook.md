@@ -119,7 +119,8 @@ Use this when the images are already on the host (built here, saved with `docker
 stack is managed in Portainer. Nothing is built on the server and no `.env` file exists there: the variables live in
 the stack. Sections 3 and 4 then change as follows; everything else (databases, proxy, Matomo, seed, checks) is the same.
 
-1. **Images.** Build them on the development machine from the release (`docker build --pull --no-cache --target cms -t
+1. **Images.** Normally the release workflow publishes them (section 3.2). Without it, build them on the development
+   machine from the release (`docker build --pull --no-cache --target cms -t
    fuji-yama-cms:<tag> .`, likewise `web` and `matomo`), load them in Portainer (*Images > Import*) and check *Images* shows
    `fuji-yama-cms`, `fuji-yama-web` and `fuji-yama-matomo` with the same tag. Import the Matomo image of this release: the
    response-header and worker configs are now baked into it (before, they were bind-mounted from the repository). Prefer a
@@ -147,6 +148,28 @@ the stack. Sections 3 and 4 then change as follows; everything else (databases, 
 Keep `docker-compose.portainer.yml` identical to `docker-compose.yml` except for the `build:` lines. Check after any
 edit of either file: `docker compose --env-file .env.production.example -f <file> config` must print the same for both
 once the `build:` blocks are ignored.
+
+### 3.2 Releases through GitHub Actions (images from GHCR, manual deploy)
+
+Pushing a tag `x.y.z` (for example `git tag 1.0.0 && git push origin 1.0.0`) starts `.github/workflows/release.yml`:
+lint, format check, migration check and the tests on MariaDB, then a fresh `--pull --no-cache` build of `cms`, `web`
+and `matomo`, pushed as `ghcr.io/davidlievrouw/fuji-yama-<name>:<x.y.z>`. Nothing is deployed: Portainer is not reachable
+from GitHub, so the run summary only repeats the next step. If a check fails, no image is published; fix, then tag a new
+version (do not move a published tag).
+
+One-time set-up:
+
+- After the first run, open the three packages under *GitHub > Packages* and either make them public (the images hold no
+  secrets: configuration comes from the environment) or keep them private and add a registry in Portainer (*Registries >
+  Add registry > Custom*, `ghcr.io`, your GitHub user name, a personal access token with only `read:packages`).
+- Add `IMAGE_PREFIX=ghcr.io/davidlievrouw/` (with the trailing slash) to the stack variables.
+
+Each release: back up first when it has migrations (section 8), set `VERSION` to the tag under *Stacks > fuji-yama >
+Environment variables*, then *Update the stack* with *Re-pull image* on. Run the checks of section 9 afterwards
+(`scripts/postdeploy_check.py` can run from anywhere: the site is public). Rollback is the previous tag in `VERSION`
+(section 12).
+
+The test job uses `mariadb:12.3.3` as the database. Change it in the workflow if the production server runs another series.
 
 ## 4. Cutover (the site is down from here until section 5.1 is done)
 
@@ -472,6 +495,8 @@ mailbox. Also set up SPF, DKIM and DMARC for the sender domain of the contact no
 once mail is sent from it.
 
 ### 13.4 Updating the site
+
+Portainer stack: tag a release and change `VERSION` as described in section 3.2. With plain `docker compose`:
 
 ```bash
 # 1. back up (section 8)  2. then:

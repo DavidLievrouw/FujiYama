@@ -149,7 +149,11 @@ procedure as below). The `seed_content` reset never touches Matomo (not its data
 at most six workers (`docker/matomo-mpm.conf`, copied into the image); memory, limits and figures are in "Performance and
 resources" below.
 
-## Checks (no CI; all run locally, all exit non-zero on failure)
+## Checks (all run locally, all exit non-zero on failure)
+
+Pushing a version tag (`x.y.z`) runs lint, format check, migration check and tests in GitHub Actions and publishes the
+`cms`, `web` and `matomo` images to `ghcr.io/davidlievrouw/` (`.github/workflows/release.yml`). Deployment stays manual
+in Portainer: runbook section 3.2. Nothing else runs in CI; the browser checks and Lighthouse stay local.
 
 Run from `cms/` with [uv](https://docs.astral.sh/uv/). Tests need the local MariaDB with the `fujiyama_test` database
 and the `.env.local` password.

@@ -87,7 +87,8 @@
   (PLAN-2.md, R50). Public error pages are Dutch and styled (R55). The site is always indexable (R52).
 - Implementation runs one milestone at a time on its own branch; stop for the owner's OK after each milestone, and
   never deploy to production or replace the live mock-up (PLAN-2.md, R53, R58). Tooling: `uv`, `ruff`,
-  `pytest-django` on MariaDB `fujiyama_test`, Playwright; no CI (R57).
+  `pytest-django` on MariaDB `fujiyama_test`, Playwright; CI only for tagged releases: tests, then images to GHCR,
+  no automatic deploy (R57, runbook 3.2).
 - The time zone is `Europe/Brussels`; store dates as dates and times as times, never as strings. Test summer break, DST
   changes and year boundaries.
 - Admin: Dutch UI, separate path (`/beheer/`), HTTPS only, throttled login, roles (administrators manage users, editors
