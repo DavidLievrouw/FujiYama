@@ -1,0 +1,36 @@
+# Deletes dangling (untagged / orphaned) container package versions from ghcr.io, for the cms, web and matomo images.
+# A release publishes several package versions per image (index, platform image, SBOM/provenance, attestation). The action
+# keeps the children of every live image and removes them together with their parent, so a deleted release leaves nothing behind.
+name: GHCR cleanup
+
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ghcr-cleanup
+
+permissions: {}
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [fuji-yama-cms, fuji-yama-web, fuji-yama-matomo]
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: ${{ matrix.package }}
+          delete-untagged: true
+          delete-orphaned-images: true
+          delete-ghost-images: true
+          delete-partial-images: true
+          # Do not race a release that is still pushing its children.
+          older-than: 1 day
+          # Set to true to log only.
+          dry-run: false

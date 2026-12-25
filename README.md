@@ -153,7 +153,9 @@ resources" below.
 
 Pushing a version tag (`x.y.z`) runs lint, format check, migration check and tests in GitHub Actions and publishes the
 `cms`, `web` and `matomo` images to `ghcr.io/davidlievrouw/` (`.github/workflows/release.yml`). Deployment stays manual
-in Portainer: runbook section 3.2. Nothing else runs in CI; the browser checks and Lighthouse stay local.
+in Portainer: runbook section 3.2. A nightly workflow (`.github/workflows/ghcr-cleanup.yml`, also runnable by hand) removes
+untagged and orphaned package versions of the three images from GHCR; tagged releases are kept. Nothing else runs in CI; the
+browser checks and Lighthouse stay local.
 
 Run from `cms/` with [uv](https://docs.astral.sh/uv/). Tests need the local MariaDB with the `fujiyama_test` database
 and the `.env.local` password.
